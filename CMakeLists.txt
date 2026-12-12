@@ -20,6 +20,8 @@
 # must never pull in.
 cmake_minimum_required(VERSION 3.21)
 project(owl-stl VERSION 0.4.0 LANGUAGES CXX)
+# For clangd (build/compile_commands.json).
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(OWL_STL_FILEINFO
     "owl-stl::fileinfo: what a file holds, read by FFmpeg, TagLib and Exiv2" OFF)
