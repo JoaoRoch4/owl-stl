@@ -10,11 +10,13 @@
 # alone). Nothing of Qt's: maestro-build, which has no Qt, uses it too.
 #
 # Its home is this repository (the user, 2026-12-12: "a stl agora é aqui",
-# "o pacote também é aqui agora"). The OwlView takes it through vcpkg: the
-# overlay port in its ports/ downloads a commit of this repository and
-# installs it (find_package(owl CONFIG REQUIRED)). The version is the
-# package's, apart from the app's VERSION, and the same as the port's: raise
-# it when a header changes, so vcpkg's binary cache knows the new one.
+# "o pacote também é aqui agora"). The OwlView and maestro-build take it
+# through vcpkg: the overlay port in their ports/ downloads a commit of this
+# repository and installs it (find_package(owl CONFIG REQUIRED); the
+# OwlView's port still has the names from before the rename, owl-stl). The
+# version is the package's, apart from the app's VERSION, and the same as the
+# port's: raise it when a header changes, so vcpkg's binary cache knows the
+# new one.
 #
 # owl::fileinfo (src/fileinfo/, the user, 2026-12-08: "faz na owl-stl para
 # ser útil em outros apps no futuro, tipo o terminal e editor de texto e

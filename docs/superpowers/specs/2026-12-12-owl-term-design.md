@@ -171,9 +171,8 @@ From the files of the same names:
 
 ### maestro
 
-- An overlay port `ports/owl-stl` (the one owl-stl's CMakeLists comment
-  already announces) with the feature `term`; `find_package(owl CONFIG
-  REQUIRED)` and `owl::term-ui`.
+- The overlay port `ports/owl` that plan 1 made, with the feature `term`
+  and a new REF; `find_package(owl CONFIG REQUIRED)` and `owl::term-ui`.
 - The moved files leave `src/ui/`; maestro's own code includes
   `owl/term/...`. Its existing tests (`test_messageline`, `test_screenlook`,
   `test_frameclock`, `test_menu`, `test_sidemenu`, `test_ui`,
