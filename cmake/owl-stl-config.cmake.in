@@ -23,5 +23,17 @@ if(_owl_stl_fileinfo)
     endif()
 endif()
 
+# owl-stl::term-print, when the package was built with it, takes termcolor's
+# headers, found again here as the build found them (its port's CMake
+# package sits one folder too deep for find_package).
+set(_owl_stl_term @OWL_STL_TERM@)
+if(_owl_stl_term)
+    find_path(OWL_STL_TERMCOLOR_INCLUDE termcolor/termcolor.hpp REQUIRED)
+endif()
+
 include("${CMAKE_CURRENT_LIST_DIR}/owl-stl-targets.cmake")
+if(_owl_stl_term)
+    set_property(TARGET owl-stl::term-print APPEND PROPERTY
+        INTERFACE_INCLUDE_DIRECTORIES "${OWL_STL_TERMCOLOR_INCLUDE}")
+endif()
 check_required_components(owl-stl)

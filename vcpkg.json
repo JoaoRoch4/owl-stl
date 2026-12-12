@@ -1,7 +1,7 @@
 {
   "name": "owl-stl",
-  "version": "0.4.0",
-  "description": "The ::stl library of the OwlView and the maestro: HDelegate, HTalk and stl::fileinfo.",
+  "version": "0.5.0",
+  "description": "The ::stl library of the OwlView and the maestro: HDelegate, HTalk, stl::fileinfo and owl::term.",
   "homepage": "https://github.com/JoaoRoch4/owl-stl",
   "features": {
     "fileinfo": {
@@ -23,6 +23,12 @@
             "xmp"
           ]
         }
+      ]
+    },
+    "term": {
+      "description": "owl-stl::term-print: owl::term's terminal colors and lines, on termcolor",
+      "dependencies": [
+        "termcolor"
       ]
     }
   }
