@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <ostream>
+#include <string>
 #include <utility>
 
 // termcolor before anything that may bring indicators' copy (see paint.h).
@@ -23,7 +24,8 @@ namespace owl::term::print {
 
 /**
  * The colors a TermLook puts on a terminal, as constants it reads when the
- * program compiles: each part's tones (kParts), the background's gradient
+ * program compiles: the background under the gradient (kBack), each part's
+ * tones (kParts), the background's gradient
  * by the seconds a line took (kShade, in steps of kShadeStep), where a
  * line's seconds are (seconds()) and how a part is weighed (weight()).
  */
@@ -36,6 +38,7 @@ concept TermPalette = requires(const typename P::Context& context,
   } -> std::convertible_to<const color::PartTones<typename P::Part>&>;
   { P::kShade.front() } -> std::convertible_to<const color::GradientStop&>;
   { P::kShadeStep } -> std::convertible_to<std::int64_t>;
+  { P::kBack } -> std::convertible_to<const color::Rgb&>;
   { P::seconds(context) } -> std::convertible_to<std::int64_t>;
   { P::weight(part, context, shaded) } -> std::convertible_to<color::Weight>;
 };
@@ -114,10 +117,17 @@ template <class P>
 inline constexpr auto kShades =
     make_shades<P>(std::make_index_sequence<kShadeCount<P>>{});
 
-/** The shade of a line that took seconds; nullptr under the first stop. */
+/** P's background under the gradient's first stop, as a shade. */
+template <class P>
+inline constexpr Shade kBackShade{
+    .background = color::kPaper<P::kBack.r, P::kBack.g, P::kBack.b>,
+    .tone = color::light(P::kBack) ? kOnLight : kOnDark};
+
+/** The shade of a line that took seconds; P's background under the first
+ * stop. */
 template <class P>
 const Shade* shade_of(std::int64_t seconds) {
-  if (seconds < P::kShade.front().from) return nullptr;
+  if (seconds < P::kShade.front().from) return &kBackShade<P>;
   const auto step = static_cast<std::size_t>(
       (seconds - P::kShade.front().from) / P::kShadeStep);
   return &kShades<P>[std::min(step, kShades<P>.size() - 1)];
@@ -128,12 +138,13 @@ const Shade* shade_of(std::int64_t seconds) {
 /**
  * P's colors on a terminal, by termcolor (maestro's, the user, 2026-12-01:
  * "usa o termcolor para o script ser compatível com o Windows"): under the
- * first stop of P's gradient the named colors, which follow the terminal's
- * theme; on a shade, the background by how long the line took and 24-bit
- * colors that read on it. termcolor's 24-bit colors are templates (the
- * color is in the escape the function writes), so they come from P's
- * constants when the program compiles, the background in steps of
- * P::kShadeStep.
+ * first stop of P's gradient P's own background (kBack; the user,
+ * 2026-12-12: "desenha o fundo tbm"), over it the background by how long
+ * the line took, and on either the 24-bit colors that read on it. Each row
+ * is a band of that background (lead() and trail()). termcolor's 24-bit
+ * colors are templates (the color is in the escape the function writes), so
+ * they come from P's constants when the program compiles, the background in
+ * steps of P::kShadeStep.
  */
 template <TermPalette P>
 class TermLook {
@@ -148,21 +159,36 @@ class TermLook {
 
   /** part's colors, in context, out to out. */
   static void put(std::ostream& out, Part part, const Context& context) {
-    const detail::Shade* shade = detail::shade_of<P>(P::seconds(context));
-    const std::size_t tone =
-        shade == nullptr ? detail::kOnTerminal : shade->tone;
-    if (shade != nullptr) out << shade->background;
+    const std::int64_t seconds = P::seconds(context);
+    const detail::Shade& shade = *detail::shade_of<P>(seconds);
+    out << shade.background;
     const auto& paints = detail::kPartPaints<P>;
     if (const auto look =
             std::ranges::find(paints, part, &detail::PartPaints<Part>::part);
-        look != paints.end() && look->tones[tone] != nullptr) {
-      out << look->tones[tone];
+        look != paints.end() && look->tones[shade.tone] != nullptr) {
+      out << look->tones[shade.tone];
     }
-    color::put_weight(out, P::weight(part, context, shade != nullptr));
+    color::put_weight(
+        out, P::weight(part, context, seconds >= P::kShade.front().from));
   }
 
   /** The colors taken away. */
   static void end(std::ostream& out) { out << termcolor::reset; }
+
+  /** n columns of the line's background: a row's indent. */
+  static void lead(std::ostream& out, const Context& context, std::size_t n) {
+    out << detail::shade_of<P>(P::seconds(context))->background
+        << std::string(n, ' ') << termcolor::reset;
+  }
+
+  /**
+   * n columns of the line's background after a row's pieces, then the erase
+   * to the row's end (ESC[K), which paints the last column too.
+   */
+  static void trail(std::ostream& out, const Context& context, std::size_t n) {
+    out << detail::shade_of<P>(P::seconds(context))->background
+        << std::string(n, ' ') << "\x1b[K" << termcolor::reset;
+  }
 };
 
 }  // namespace owl::term::print

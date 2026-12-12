@@ -10,9 +10,9 @@ namespace owl::term::print::color {
 /**
  * The faces of an interface, all 24-bit (the user, 2026-12-10: "faz umas
  * cores distinguindo a interface, tipo como o Emacs faz", "com um tema
- * escuro parecido com o Vulkan Ashes", "umas cor meio neon, retrô", "e
- * deixa o fundo do jeito que o Termux usa"). The terminal's background
- * stays; each part of the interface is a face of its own, as in Emacs.
+ * escuro parecido com o Vulkan Ashes", "umas cor meio neon, retrô"). Each
+ * part of the interface is a face of its own, as in Emacs, over the
+ * theme's own background (back; until 2026-12-12 the terminal's showed).
  */
 struct Theme {
   Rgb frame_focused;     /**< The border of the window with the keys. */
@@ -38,6 +38,12 @@ struct Theme {
   Rgb key;               /**< A key in the status line (the echo area). */
   Rgb hint;              /**< Hints and the status line's words. */
   Rgb rule;              /**< The lines between the parts. */
+  /**
+   * The background under everything, so the terminal's own shows nowhere
+   * (the user, 2026-12-12: "desenha o fundo tbm por deixar o do termux
+   * buga", "tipo o do powershell 7").
+   */
+  Rgb back;
 };
 
 /**
@@ -47,6 +53,8 @@ struct Theme {
  * #384589, plum #47366d, violet #5a4485, mist #dde2f4), the OwlView's
  * palette (its src/presentation/style/colors.cpp); what has the keys in the
  * retro neon (cyan #05d9e8, pink #ff2a6d, violet #b967ff, yellow #fffb96).
+ * The background is PowerShell's console blue, #012456 (Windows PowerShell
+ * sets the console's DarkMagenta to it, hence the user's "roxo escuro").
  */
 inline constexpr Theme kVulkanicAshes{
     .frame_focused = {.r = 0x05, .g = 0xd9, .b = 0xe8},
@@ -72,6 +80,7 @@ inline constexpr Theme kVulkanicAshes{
     .key = {.r = 0xb9, .g = 0x67, .b = 0xff},
     .hint = {.r = 0x9a, .g = 0x9a, .b = 0x9a},
     .rule = {.r = 0x3e, .g = 0x3e, .b = 0x3e},
+    .back = {.r = 0x01, .g = 0x24, .b = 0x56},
 };
 
 }  // namespace owl::term::print::color

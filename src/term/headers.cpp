@@ -42,6 +42,8 @@ static_assert(!color::rgb_of(color::Named::kDefault).has_value());
 static_assert(color::kVulkanicAshes.frame_focused ==
               color::Rgb{0x05, 0xd9, 0xe8});
 static_assert(color::kVulkanicAshes.rule == color::Rgb{0x3e, 0x3e, 0x3e});
+// Its background, PowerShell's console blue.
+static_assert(color::kVulkanicAshes.back == color::Rgb{0x01, 0x24, 0x56});
 
 // The terminal's own color has no termcolor function.
 static_assert(color::paint_of(color::Named::kDefault) == nullptr);
@@ -62,6 +64,7 @@ struct TestPalette {
         .on_light = {0, 0, 0}}});
   static constexpr auto& kShade = color::kHeat;
   static constexpr std::int64_t kShadeStep = 15;
+  static constexpr color::Rgb kBack = color::kVulkanicAshes.back;
   static constexpr std::int64_t seconds(const Context& c) { return c.seconds; }
   static constexpr color::Weight weight(TestPart, const Context&, bool) {
     return {};
