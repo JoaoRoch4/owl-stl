@@ -5,6 +5,7 @@
 // static_asserts pin the values moved from maestro's src/ui/palette.h.
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 #include "owl/term/print/color/gradient.h"
@@ -42,6 +43,31 @@ static_assert(!color::rgb_of(color::Named::kDefault).has_value());
 static_assert(color::kVulkanicAshes.frame_focused ==
               color::Rgb{0x05, 0xd9, 0xe8});
 static_assert(color::kVulkanicAshes.rule == color::Rgb{0x3e, 0x3e, 0x3e});
+// Its background, a dark purple, and the text on it.
+static_assert(color::kVulkanicAshes.back == color::Rgb{0x26, 0x1b, 0x3a});
+static_assert(color::kVulkanicAshes.text == color::Rgb{0xdd, 0xe2, 0xf4});
+static_assert(!color::light(color::kVulkanicAshes.back));
+
+// The themes a settings screen lists: the default first, each id once, and
+// an unknown id is the default.
+static_assert(color::kThemes.front().id == "ashes");
+static_assert(color::theme_index("ubuntu") == 2);
+static_assert(color::kThemes[color::theme_index("ubuntu")].back ==
+              color::Rgb{0x30, 0x0a, 0x24});
+static_assert(color::kThemes[color::theme_index("powershell")].back ==
+              color::Rgb{0x01, 0x24, 0x56});
+static_assert(!color::kThemes[color::theme_index("termux")].paints_back);
+static_assert(color::light(color::kThemes[color::theme_index("light")].back));
+static_assert(color::theme_index("nope") == 0);
+consteval bool ids_unique() {
+  for (std::size_t i = 0; i < color::kThemes.size(); ++i) {
+    for (std::size_t j = i + 1; j < color::kThemes.size(); ++j) {
+      if (color::kThemes[i].id == color::kThemes[j].id) return false;
+    }
+  }
+  return true;
+}
+static_assert(ids_unique());
 
 // The terminal's own color has no termcolor function.
 static_assert(color::paint_of(color::Named::kDefault) == nullptr);
@@ -54,6 +80,7 @@ struct TestPalette {
   using Part = TestPart;
   struct Context {
     std::int64_t seconds = 0;
+    std::size_t theme = 0;
   };
   static constexpr auto kParts = std::to_array<color::PartTones<TestPart>>(
       {{.part = TestPart::kA,
@@ -62,6 +89,7 @@ struct TestPalette {
         .on_light = {0, 0, 0}}});
   static constexpr auto& kShade = color::kHeat;
   static constexpr std::int64_t kShadeStep = 15;
+  static constexpr std::size_t theme(const Context& c) { return c.theme; }
   static constexpr std::int64_t seconds(const Context& c) { return c.seconds; }
   static constexpr color::Weight weight(TestPart, const Context&, bool) {
     return {};

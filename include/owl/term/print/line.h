@@ -17,8 +17,10 @@ namespace owl::term::print {
  * A line drawn (maestro's MessageLine, the user, 2026-12-09: "cria um classe
  * template para desenhar a linha com todoas esas mudanças"): its pieces in
  * the rows Layout makes for the terminal's width, each in L's colors for
- * its part and the line's context. The colors end before each newline: a
- * terminal that scrolls fills the new row with the background in use. L is
+ * its part and the line's context. Each row is a band the terminal's width:
+ * the indent and the columns after the pieces in the line's background (L's
+ * lead() and trail()). The colors end before each newline: a terminal that
+ * scrolls fills the new row with the background in use. L is
  * the policy: a TermLook on a terminal, PlainLook off one, and whatever the
  * windows to come want.
  */
@@ -33,13 +35,20 @@ class Line {
   std::size_t draw(std::ostream& out, std::size_t columns) const {
     const std::vector<Row<Part>> rows = Layout::split(pieces_, columns);
     for (const Row<Part>& row : rows) {
-      // The indent takes no color.
-      if (row.indented) out << Layout::indent(columns);
+      std::size_t used = 0;
+      if (row.indented) {
+        used = Layout::indent(columns).size();
+        if (used > 0) L::lead(out, context_, used);
+      }
       for (const Piece<Part>& piece : row.pieces) {
         L::put(out, piece.part, context_);
         out << piece.text;
         L::end(out);
+        used += Layout::width(piece.text);
       }
+      // Up to the last column, which Layout leaves empty: trail()'s erase
+      // paints it, and no glyph there makes the terminal wrap.
+      L::trail(out, context_, columns > used + 1 ? columns - 1 - used : 0);
       out << '\n';
     }
     return rows.size();

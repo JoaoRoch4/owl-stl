@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <ostream>
+#include <string>
 #include <utility>
 
 // termcolor before anything that may bring indicators' copy (see paint.h).
@@ -17,6 +18,7 @@
 #include "owl/term/print/color/gradient.h"
 #include "owl/term/print/color/paint.h"
 #include "owl/term/print/color/rgb.h"
+#include "owl/term/print/color/theme.h"
 #include "owl/term/print/color/tones.h"
 
 namespace owl::term::print {
@@ -25,7 +27,9 @@ namespace owl::term::print {
  * The colors a TermLook puts on a terminal, as constants it reads when the
  * program compiles: each part's tones (kParts), the background's gradient
  * by the seconds a line took (kShade, in steps of kShadeStep), where a
- * line's seconds are (seconds()) and how a part is weighed (weight()).
+ * line's seconds are (seconds()), which of color::kThemes a line is drawn
+ * in (theme(), chosen while the program runs) and how a part is weighed
+ * (weight()).
  */
 template <class P>
 concept TermPalette = requires(const typename P::Context& context,
@@ -36,6 +40,7 @@ concept TermPalette = requires(const typename P::Context& context,
   } -> std::convertible_to<const color::PartTones<typename P::Part>&>;
   { P::kShade.front() } -> std::convertible_to<const color::GradientStop&>;
   { P::kShadeStep } -> std::convertible_to<std::int64_t>;
+  { P::theme(context) } -> std::convertible_to<std::size_t>;
   { P::seconds(context) } -> std::convertible_to<std::int64_t>;
   { P::weight(part, context, shaded) } -> std::convertible_to<color::Weight>;
 };
@@ -114,10 +119,44 @@ template <class P>
 inline constexpr auto kShades =
     make_shades<P>(std::make_index_sequence<kShadeCount<P>>{});
 
-/** The shade of a line that took seconds; nullptr under the first stop. */
+/** A theme's background as a shade, and whether the theme draws it. */
+struct ThemeBack {
+  bool painted;
+  Shade shade;
+};
+
+template <std::size_t kIndex>
+constexpr ThemeBack theme_back_at() {
+  constexpr color::Theme kTheme = color::kThemes[kIndex];
+  return {
+      .painted = kTheme.paints_back,
+      .shade = {.background =
+                    color::kPaper<kTheme.back.r, kTheme.back.g, kTheme.back.b>,
+                .tone = color::light(kTheme.back) ? kOnLight : kOnDark}};
+}
+
+template <std::size_t... kIndex>
+constexpr std::array<ThemeBack, sizeof...(kIndex)> make_theme_backs(
+    std::index_sequence<kIndex...> /*indices*/) {
+  return {{theme_back_at<kIndex>()...}};
+}
+
+/** Every theme's background, made when the program compiles: a theme picked
+ * while it runs only chooses among them. */
+inline constexpr auto kThemeBacks =
+    make_theme_backs(std::make_index_sequence<color::kThemes.size()>{});
+
+/**
+ * The shade of a line that took seconds, in the theme at index theme: under
+ * the first stop the theme's background, or nullptr for a theme that leaves
+ * the terminal's (an unknown index is the default theme).
+ */
 template <class P>
-const Shade* shade_of(std::int64_t seconds) {
-  if (seconds < P::kShade.front().from) return nullptr;
+const Shade* shade_of(std::int64_t seconds, std::size_t theme) {
+  if (seconds < P::kShade.front().from) {
+    const ThemeBack& back = kThemeBacks[theme < kThemeBacks.size() ? theme : 0];
+    return back.painted ? &back.shade : nullptr;
+  }
   const auto step = static_cast<std::size_t>(
       (seconds - P::kShade.front().from) / P::kShadeStep);
   return &kShades<P>[std::min(step, kShades<P>.size() - 1)];
@@ -128,12 +167,15 @@ const Shade* shade_of(std::int64_t seconds) {
 /**
  * P's colors on a terminal, by termcolor (maestro's, the user, 2026-12-01:
  * "usa o termcolor para o script ser compatível com o Windows"): under the
- * first stop of P's gradient the named colors, which follow the terminal's
- * theme; on a shade, the background by how long the line took and 24-bit
- * colors that read on it. termcolor's 24-bit colors are templates (the
- * color is in the escape the function writes), so they come from P's
- * constants when the program compiles, the background in steps of
- * P::kShadeStep.
+ * first stop of P's gradient the background of the line's theme (the user,
+ * 2026-12-12: "desenha o fundo tbm"), or, in a theme that leaves the
+ * terminal's, the named colors, which follow the terminal's theme; over the
+ * first stop the background by how long the line took. On a background, the
+ * 24-bit colors that read on it, and each row is a band of it (lead() and
+ * trail()). termcolor's 24-bit
+ * colors are templates (the color is in the escape the function writes), so
+ * they come from P's constants when the program compiles, the background in
+ * steps of P::kShadeStep.
  */
 template <TermPalette P>
 class TermLook {
@@ -148,7 +190,9 @@ class TermLook {
 
   /** part's colors, in context, out to out. */
   static void put(std::ostream& out, Part part, const Context& context) {
-    const detail::Shade* shade = detail::shade_of<P>(P::seconds(context));
+    const std::int64_t seconds = P::seconds(context);
+    const detail::Shade* shade =
+        detail::shade_of<P>(seconds, P::theme(context));
     const std::size_t tone =
         shade == nullptr ? detail::kOnTerminal : shade->tone;
     if (shade != nullptr) out << shade->background;
@@ -158,11 +202,36 @@ class TermLook {
         look != paints.end() && look->tones[tone] != nullptr) {
       out << look->tones[tone];
     }
-    color::put_weight(out, P::weight(part, context, shade != nullptr));
+    color::put_weight(
+        out, P::weight(part, context, seconds >= P::kShade.front().from));
   }
 
   /** The colors taken away. */
   static void end(std::ostream& out) { out << termcolor::reset; }
+
+  /** n columns of the line's background: a row's indent. */
+  static void lead(std::ostream& out, const Context& context, std::size_t n) {
+    const detail::Shade* shade =
+        detail::shade_of<P>(P::seconds(context), P::theme(context));
+    if (shade == nullptr) {
+      out << std::string(n, ' ');
+      return;
+    }
+    out << shade->background << std::string(n, ' ') << termcolor::reset;
+  }
+
+  /**
+   * n columns of the line's background after a row's pieces, then the erase
+   * to the row's end (ESC[K), which paints the last column too; nothing on
+   * the terminal's own background.
+   */
+  static void trail(std::ostream& out, const Context& context, std::size_t n) {
+    const detail::Shade* shade =
+        detail::shade_of<P>(P::seconds(context), P::theme(context));
+    if (shade == nullptr) return;
+    out << shade->background << std::string(n, ' ') << "\x1b[K"
+        << termcolor::reset;
+  }
 };
 
 }  // namespace owl::term::print

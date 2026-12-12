@@ -94,6 +94,15 @@ class Layout {
     return lines;
   }
 
+  /** text's columns: one per UTF-8 character, as wrap() counts them. */
+  static std::size_t width(std::string_view text) {
+    std::size_t columns = 0;
+    for (std::size_t at = 0; at < text.size(); ++columns) {
+      at += detail::char_bytes(static_cast<unsigned char>(text[at]));
+    }
+    return columns;
+  }
+
   /** How many rows wrap() makes of text. */
   static std::size_t rows(std::string_view text, std::size_t columns) {
     return wrap(text, columns).size();
