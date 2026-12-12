@@ -119,7 +119,10 @@ ja que o proot e termux erram"). None of them is about building an APK.
 
 **One plan.** The three namespaces and maestro's move are one plan, before
 plan 2 (`owl::term::ui`): the shell plan 2 moves owns a `FrameClock` and a
-`Tween`, and should be born on `owl::frame`.
+`Tween`, and should be born on `owl::frame`. It starts once plan 1 is on
+maestro's main (its fix pass, its native proof, the fast-forward): this plan
+bumps the port plan 1 made (`ports/owl`, `owl::term-print` linked), it
+doesn't create one, and its proof covers only its own change.
 
 ## The design
 
@@ -219,14 +222,18 @@ plan 2 (`owl::term::ui`): the shell plan 2 moves owns a `FrameClock` and a
     before and after each, nullopt when none answered.
 - **`owl::online-clock`** (`include/owl/clock/httpsask.h`,
   `src/clock/httpsask.cpp`, a static library):
-  - `ask_https(std::string_view server)`: `HEAD https://server/` with a
-    few seconds' wait at most, the CA bundle below, the `Date` header or
-    nullopt; with a `User-Agent` its caller names.
+  - `class HttpsAsk`: `explicit HttpsAsk(std::string_view user_agent)`
+    and `ask(std::string_view server) const`: `HEAD https://server/` with a
+    few seconds' wait at most, the CA bundle below and that `User-Agent`;
+    the `Date` header or nullopt. An object, not a free function, because
+    an `Ask` takes the server alone and the agent has to come from
+    somewhere (the designer's call over a template parameter or a global
+    setter): `OnlineClock clock(Ask::bind<&HttpsAsk::ask>(asker))`, the
+    asker outliving the clock. maestro's says `maestro`, as today.
   - `ca_bundle()`: the first that exists of `$SSL_CERT_FILE`, Termux's,
     Fedora's, Debian's and Ubuntu's, and Alpine's (OpenSSL from vcpkg looks
     in vcpkg's own build folder, which isn't there at run time); Termux's
     prefix is owl's own constant, not maestro's `Host`.
-  - With it, `OnlineClock(HDelegate<…>::of<&ask_https>())`.
 - maestro keeps `describe()` (the reading as its lines say it) and
   `RunLog::clock()`.
 
@@ -269,8 +276,15 @@ rebuilds once on the phone, not twice.
   tick becomes an `HDelegate` bound to the Shell (a member function), not
   a lambda in a `std::function`.
 - `SnakePage::animate()` runs on `FixedStep`; the build view's spinner on
-  `kBrailleSpinner`; `OnlineClock` on `owl::clock`, with `ask_https` and
-  maestro's `describe()`.
+  `kBrailleSpinner`; `OnlineClock` on `owl::clock`, with an `HttpsAsk`
+  saying `maestro` and maestro's `describe()`.
+- `test_frameclock`'s two clock tests hand the tick over as a capturing
+  lambda, which an `HDelegate` can't hold (it owns nothing, and `ref()`
+  refuses a temporary). Those construction lines keep the lambda in a named
+  local and pass `HDelegate<bool()>::ref(tick)`; every check stays as it
+  is (the designer's call: owl's rule against `std::function` weighs more
+  than byte-identical tests, and maestro's `FrameClock` stays a plain
+  alias).
 - Its tests pass unchanged: `test_frameclock`, `test_onlineclock`,
   `test_snake` (their names and checks; only what a namespace move forces
   changes). New ones: the easing library (the ends, the symmetry, known
