@@ -3,7 +3,7 @@
 # static library apart from the headers-only owl-stl::owl-stl, made only with
 # OWL_STL_FILEINFO (the package's CMakeLists.txt).
 #
-# Each library has its option and its macro, always 0 or 1 ($<BOOL:…>) and
+# Each library has its option and its macro, always 0 or 1 and
 # PUBLIC, so the consumer's code can static_assert on them. One switched off
 # gives std::nullopt for all it reads, and a warning here: off by mistake, a
 # video would look like a file without metadata (the user, 2026-12-08: "uma
@@ -38,14 +38,25 @@ if(OWL_STL_FILEINFO_TOOLS)
     target_link_libraries(owl-fileinfo-dump PRIVATE owl-stl-fileinfo)
 endif()
 add_library(owl-stl::fileinfo ALIAS owl-stl-fileinfo)
+# Installed as owl-stl::fileinfo too (the package's CMakeLists.txt).
+set_target_properties(owl-stl-fileinfo PROPERTIES EXPORT_NAME fileinfo)
 
 # The public headers are the package's (include/stl/fileinfo/).
 target_link_libraries(owl-stl-fileinfo PUBLIC owl-stl::owl-stl)
 target_compile_features(owl-stl-fileinfo PUBLIC cxx_std_23)
+# 0 or 1 now, not $<BOOL:…>: the export would carry the expression itself,
+# and a consumer reading the target's definitions (the OwlView's
+# cmake/owlstl.cmake) would find no OWL_STL_FFMPEG=1.
+foreach(lib IN ITEMS FFMPEG TAGLIB EXIV2)
+    set(owl_stl_${lib}_value 0)
+    if(OWL_STL_${lib})
+        set(owl_stl_${lib}_value 1)
+    endif()
+endforeach()
 target_compile_definitions(owl-stl-fileinfo PUBLIC
-    OWL_STL_FFMPEG=$<BOOL:${OWL_STL_FFMPEG}>
-    OWL_STL_TAGLIB=$<BOOL:${OWL_STL_TAGLIB}>
-    OWL_STL_EXIV2=$<BOOL:${OWL_STL_EXIV2}>)
+    OWL_STL_FFMPEG=${owl_stl_FFMPEG_value}
+    OWL_STL_TAGLIB=${owl_stl_TAGLIB_value}
+    OWL_STL_EXIV2=${owl_stl_EXIV2_value})
 
 # The user's flags for this code (PROMPT_CLAUDE_CODE.md), and -Werror=undef:
 # a misspelt #if OWL_STL_FFMEPG stops the build instead of dropping its block.

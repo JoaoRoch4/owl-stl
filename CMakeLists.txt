@@ -4,12 +4,14 @@
 # C++, on <jni.h> alone). Nothing of Qt's: maestro-build, which has no Qt,
 # uses it too.
 #
-# The OwlView takes it from the tree (cmake/owlstl.cmake, in the app and in
-# tests/); maestro-build through vcpkg, with the overlay port in its ports/
-# that downloads a commit of this repository and installs this folder
-# (find_package(owl-stl CONFIG REQUIRED), target owl-stl::owl-stl). The
-# version is the package's, apart from the app's VERSION: raise it when a
-# header changes, so vcpkg's binary cache knows the new one.
+# Its home is this repository, JoaoRoch4/owl-stl (the user, 2026-12-12: "a
+# stl agora é aqui", "o pacote também é aqui agora"). The OwlView takes it
+# through vcpkg: the overlay port in its ports/owl-stl downloads a commit of
+# this repository and installs it (find_package(owl-stl CONFIG REQUIRED),
+# targets owl-stl::owl-stl and, with the port's feature fileinfo,
+# owl-stl::fileinfo). The version is the package's, apart from the app's
+# VERSION, and the same as the port's: raise it when a header changes, so
+# vcpkg's binary cache knows the new one.
 #
 # owl-stl::fileinfo (src/fileinfo/, the user, 2026-12-08: "faz na owl-stl
 # para ser útil em outros apps no futuro, tipo o terminal e editor de texto e
@@ -17,7 +19,7 @@
 # FFmpeg, TagLib and Exiv2, which a user of ::stl alone, as maestro-build,
 # must never pull in.
 cmake_minimum_required(VERSION 3.21)
-project(owl-stl VERSION 0.3.0 LANGUAGES CXX)
+project(owl-stl VERSION 0.4.0 LANGUAGES CXX)
 
 option(OWL_STL_FILEINFO
     "owl-stl::fileinfo: what a file holds, read by FFmpeg, TagLib and Exiv2" OFF)
@@ -38,12 +40,16 @@ if(OWL_STL_FILEINFO)
     add_subdirectory(src/fileinfo)
 endif()
 
-# Installed only as a project of its own (vcpkg): inside the OwlView's build
-# it is a part of the tree.
+# Installed only as a project of its own (vcpkg); inside another project's
+# build it is a part of the tree. owl-stl::fileinfo goes into the same
+# export, and owl-stl-config.cmake finds again the libraries it links.
 if(PROJECT_IS_TOP_LEVEL)
     include(GNUInstallDirs)
     include(CMakePackageConfigHelpers)
     install(TARGETS owl-stl EXPORT owl-stl-targets)
+    if(OWL_STL_FILEINFO)
+        install(TARGETS owl-stl-fileinfo EXPORT owl-stl-targets)
+    endif()
     install(DIRECTORY include/stl TYPE INCLUDE)
     install(EXPORT owl-stl-targets
         NAMESPACE owl-stl::

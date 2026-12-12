@@ -1,4 +1,29 @@
 {
-  "name": "owlstl",
-  "version": "0.0.1"
+  "name": "owl-stl",
+  "version": "0.4.0",
+  "description": "The ::stl library of the OwlView and the maestro: HDelegate, HTalk and stl::fileinfo.",
+  "homepage": "https://github.com/JoaoRoch4/owl-stl",
+  "features": {
+    "fileinfo": {
+      "description": "owl-stl::fileinfo: what a file holds, read by FFmpeg, TagLib and Exiv2",
+      "dependencies": [
+        {
+          "name": "ffmpeg",
+          "default-features": false,
+          "features": [
+            "avcodec",
+            "avformat"
+          ]
+        },
+        "taglib",
+        {
+          "name": "exiv2",
+          "default-features": false,
+          "features": [
+            "xmp"
+          ]
+        }
+      ]
+    }
+  }
 }

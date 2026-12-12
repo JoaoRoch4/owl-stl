@@ -4,7 +4,7 @@
 // 2026-12-07: "ser uma biblioteca de signals e slots própria via templates",
 // "a dos sigs e slots deixe HTalk", "elas ficam em ::stl::"). No heap: the
 // slots live in the HTalk itself. Part of the owl-stl package
-// (packages/owl-stl/ in the OwlView repository).
+// (JoaoRoch4/owl-stl), which the OwlView gets through vcpkg.
 
 #ifndef STL_HTALK_H
 #define STL_HTALK_H
