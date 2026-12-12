@@ -4,13 +4,13 @@
 // them), with a struct through each template: built only when owl-stl is
 // the project being built (OWL_SERIAL).
 
-#include "owl/serial/chrono.h"
-#include "owl/serial/serial.h"
-
 #include <chrono>
 #include <optional>
 #include <string>
 #include <vector>
+
+#include "owl/serial/chrono.h"
+#include "owl/serial/serial.h"
 
 namespace {
 

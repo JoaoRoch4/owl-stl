@@ -9,13 +9,13 @@
 // eye (toText). A file is written whole or not at all: a temporary beside
 // it, synced, then renamed over it. Nothing here locks: the caller picks the
 // thread.
+//
+// Only the templates live here: writeFile() and the errno helpers are
+// compiled once into libowl.a (src/serial/serial.cpp), at -O3 (the user,
+// 2026-12-12: "compila o owlstl para um .a").
 
 #ifndef OWL_SERIAL_SERIAL_H
 #define OWL_SERIAL_SERIAL_H
-
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <unistd.h>
 
 #include <cerrno>
 #include <cstddef>
@@ -69,38 +69,15 @@ inline constexpr std::string_view kBadSuffix = ".bad";
 namespace internal {
 
 /** The ErrorKind of an errno value. */
-inline ErrorKind kindOf(int error) {
-  switch (error) {
-    case ENOENT:
-    case ENOTDIR:
-      return ErrorKind::kMissing;
-    case ENOSPC:
-    case EDQUOT:
-      return ErrorKind::kNoSpace;
-    case EACCES:
-    case EPERM:
-    case EROFS:
-      return ErrorKind::kNoPermission;
-    default:
-      return ErrorKind::kOther;
-  }
-}
+ErrorKind kindOf(int error);
 
 /** An Error from errno, saying what was being done to which path. */
-inline Error systemError(int error, std::string_view doing,
-                         const std::filesystem::path& path) {
-  return {.kind = kindOf(error),
-          .message = std::string(doing) + " " + path.string() + ": " +
-                     std::generic_category().message(error)};
-}
+Error systemError(int error, std::string_view doing,
+                  const std::filesystem::path& path);
 
 /** path with suffix appended to its name. */
-inline std::filesystem::path withSuffix(const std::filesystem::path& path,
-                                        std::string_view suffix) {
-  std::filesystem::path out = path;
-  out += suffix;
-  return out;
-}
+std::filesystem::path withSuffix(const std::filesystem::path& path,
+                                 std::string_view suffix);
 
 }  // namespace internal
 
@@ -122,8 +99,8 @@ template <class T>
   auto read =
       rfl::msgpack::read<T, rfl::DefaultIfMissing>(bytes.data(), bytes.size());
   if (!read) {
-    return std::unexpected(Error{.kind = ErrorKind::kUnreadable,
-                                 .message = read.error().what()});
+    return std::unexpected(
+        Error{.kind = ErrorKind::kUnreadable, .message = read.error().what()});
   }
   return std::move(*read);
 }
@@ -139,44 +116,9 @@ template <class T>
  * kTempSuffix), written, synced, renamed over path, and the folder synced.
  * On a failure the temporary is removed and path is left as it was.
  */
-[[nodiscard]] inline std::expected<void, Error> writeFile(
+[[nodiscard]] std::expected<void, Error> writeFile(
     const std::filesystem::path& path, std::span<const std::byte> bytes,
-    Access access = Access::kShared) {
-  const std::filesystem::path temp = internal::withSuffix(path, kTempSuffix);
-  const mode_t mode = access == Access::kOwnerOnly ? 0600 : 0644;
-  const int fd = ::open(temp.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC,
-                        mode);
-  if (fd < 0) return std::unexpected(internal::systemError(errno, "create", temp));
-  // A temporary left by an earlier run may have kept other permissions.
-  int error = ::fchmod(fd, mode) == 0 ? 0 : errno;
-  std::size_t written = 0;
-  while (error == 0 && written < bytes.size()) {
-    const ssize_t n =
-        ::write(fd, bytes.subspan(written).data(), bytes.size() - written);
-    if (n < 0) {
-      if (errno == EINTR) continue;
-      error = errno;
-    } else {
-      written += static_cast<std::size_t>(n);
-    }
-  }
-  if (error == 0 && ::fsync(fd) != 0) error = errno;
-  if (::close(fd) != 0 && error == 0) error = errno;
-  if (error == 0 && ::rename(temp.c_str(), path.c_str()) != 0) error = errno;
-  if (error != 0) {
-    ::unlink(temp.c_str());
-    return std::unexpected(internal::systemError(error, "write", path));
-  }
-  // The rename itself on the disk: the folder synced (best effort).
-  const std::filesystem::path folder =
-      path.has_parent_path() ? path.parent_path() : ".";
-  const int dir = ::open(folder.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-  if (dir >= 0) {
-    ::fsync(dir);
-    ::close(dir);
-  }
-  return {};
-}
+    Access access = Access::kShared);
 
 /** value into path as MessagePack, by writeFile(). */
 template <class T>
@@ -202,8 +144,8 @@ template <class T>
   const std::vector<char> chars{std::istreambuf_iterator<char>(in),
                                 std::istreambuf_iterator<char>()};
   if (in.bad()) {
-    return std::unexpected(Error{.kind = ErrorKind::kOther,
-                                 .message = "read " + path.string()});
+    return std::unexpected(
+        Error{.kind = ErrorKind::kOther, .message = "read " + path.string()});
   }
   in.close();
   auto value = fromBytes<T>(std::as_bytes(std::span(chars)));

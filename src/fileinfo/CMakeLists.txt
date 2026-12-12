@@ -38,6 +38,8 @@ if(OWL_FILEINFO_TOOLS)
     target_link_libraries(owl-fileinfo-dump PRIVATE owl-fileinfo)
 endif()
 add_library(owl::fileinfo ALIAS owl-fileinfo)
+# At -O3 for speed, size no concern (owl_speed(), the package's CMakeLists.txt).
+owl_speed(owl-fileinfo)
 # Installed as owl::fileinfo too (the package's CMakeLists.txt).
 set_target_properties(owl-fileinfo PROPERTIES EXPORT_NAME fileinfo)
 
