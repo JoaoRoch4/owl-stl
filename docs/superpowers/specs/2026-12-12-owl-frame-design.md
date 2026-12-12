@@ -46,8 +46,10 @@ ja que o proot e termux erram"). None of them is about building an APK.
     `OnlineClock::measure()` over an ask given from outside;
   - a new optional target `owl::online-clock`, the ask itself: HTTPS with
     cpp-httplib and OpenSSL, and the CA bundle lookup.
+- **The theme's background**, drawn everywhere instead of the terminal's.
 - **maestro uses all of it** and keeps its own names as thin layers, as in
-  plan 1. Its screen, its timings and its tests stay as they are.
+  plan 1. Its screen (but for the background), its timings and its tests
+  stay as they are.
 
 ## Non-goals
 
@@ -70,7 +72,8 @@ ja que o proot e termux erram"). None of them is about building an APK.
 - A dependency in the core target: cpp-httplib and OpenSSL stay in
   `owl::online-clock`.
 - Any change to what maestro draws or when: the menu's slide, the snake's
-  beat, the spinner's steps.
+  beat, the spinner's steps. The one change is the theme's background
+  (below), which the user asked for.
 
 ## Constraints
 
@@ -232,6 +235,30 @@ plan 2 (`owl::term::ui`): the shell plan 2 moves owns a `FrameClock` and a
 `include/owl/term/print/spinner.h`: `kBrailleSpinner`, a `Flipbook` of
 npm's ten glyphs (⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏), so the term target includes the core's
 `owl/frame/flipbook.h`.
+
+### The theme's background
+
+The user, 2026-12-12: "desenha o fundo tbm por deixar o do termux buga",
+"um roxo escuro bem suave", "estilo retro", "tipo o do powershell 7". It
+rides this plan because it changes owl's headers too, and maestro then
+rebuilds once on the phone, not twice.
+
+- `color::Theme` gains `back`, the background under everything, and
+  `kVulkanicAshes.back` is PowerShell's console blue: `#012456`, RGB
+  (1, 36, 86) (Windows PowerShell's background is the console color
+  DarkMagenta with its palette entry set to that, hence "roxo").
+- maestro's screens paint `back` under the whole screen, so the
+  terminal's own background shows nowhere (until plan 2 moves the
+  screens, in maestro's `ScreenLook`).
+- The printed lines (`TermLook`): under the gradient's first stop a line
+  gets `back` too, and its parts the tones for a dark background
+  (`on_dark`), not the named colors that followed the terminal's theme;
+  over the first stop, the shade by time as today. Each row is padded to
+  the terminal's width with the background, so a line is a whole band
+  (the builder's call on how: spaces drawn in `Line::draw`, or the erase
+  to the line's end).
+- maestro's tests that pin today's bytes under 60 s change with it; the
+  change is the user's request, not a regression.
 
 ### maestro
 
