@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-// What a video file holds (owl-stl::fileinfo): the container, the video
+// What a video file holds (owl::fileinfo): the container, the video
 // stream with its colour and HDR, the other tracks and the movie's tags,
 // read by FFmpeg. Every field is std::optional and empty when the file
-// does not have it (stl/fileinfo/present.h): a window draws a field only
+// does not have it (owl/fileinfo/present.h): a window draws a field only
 // when it is set, and a section only when one of its fields is.
 
-#ifndef STL_FILEINFO_VIDEO_VIDEOINFO_H
-#define STL_FILEINFO_VIDEO_VIDEOINFO_H
+#ifndef OWL_FILEINFO_VIDEO_VIDEOINFO_H
+#define OWL_FILEINFO_VIDEO_VIDEOINFO_H
 
 #include <array>
 #include <chrono>
@@ -17,10 +17,10 @@
 #include <string_view>
 #include <vector>
 
-#include "stl/fileinfo/present.h"
-#include "stl/fileinfo/source.h"
+#include "owl/fileinfo/present.h"
+#include "owl/fileinfo/source.h"
 
-namespace stl::fileinfo::video {
+namespace owl::fileinfo::video {
 
 /** How a picture is scanned (FFmpeg's field_order). */
 enum class ScanType {
@@ -236,6 +236,6 @@ struct VideoInfoData {
 [[nodiscard]] std::optional<VideoInfoData> probe(
     std::string_view location, const ProbeOptions& options = {});
 
-}  // namespace stl::fileinfo::video
+}  // namespace owl::fileinfo::video
 
-#endif  // STL_FILEINFO_VIDEO_VIDEOINFO_H
+#endif  // OWL_FILEINFO_VIDEO_VIDEOINFO_H

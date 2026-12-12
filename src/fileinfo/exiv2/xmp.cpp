@@ -10,9 +10,9 @@
 #include <exiv2/xmp_exiv2.hpp>
 #include <mutex>
 
-#include "stl/fileinfo/tags.h"
+#include "owl/fileinfo/tags.h"
 
-namespace stl::fileinfo::exiv2 {
+namespace owl::fileinfo::exiv2 {
 
 namespace {
 
@@ -99,4 +99,4 @@ std::optional<std::string> first(const XmpValues& xmp, std::string_view key) {
   return found->second.front();
 }
 
-}  // namespace stl::fileinfo::exiv2
+}  // namespace owl::fileinfo::exiv2

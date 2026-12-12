@@ -49,7 +49,7 @@ também", "coloca em owl::term::ui e term::print", "e ::print::color".
 
 ## Anti-goals
 
-- The header-only core `owl-stl::owl-stl` pulling termcolor or FTXUI.
+- The header-only core `owl::owl` pulling termcolor or FTXUI.
 - maestro pulling FFmpeg, TagLib or Exiv2 because it wants owl-stl.
 - An ABI change of a port maestro already builds (a different feature set of
   ftxui or termcolor would rebuild them).
@@ -88,14 +88,14 @@ também", "coloca em owl::term::ui e term::print", "e ::print::color".
 
 ### Targets and package
 
-- `owl-stl::term-print` (INTERFACE, header-only): `owl::term::print` and
-  `owl::term::print::color`. Depends on termcolor. Option `OWL_STL_TERM`.
-- `owl-stl::term-ui` (STATIC): `owl::term::ui`. Depends on `term-print` and
+- `owl::term-print` (INTERFACE, header-only): `owl::term::print` and
+  `owl::term::print::color`. Depends on termcolor. Option `OWL_TERM`.
+- `owl::term-ui` (STATIC): `owl::term::ui`. Depends on `term-print` and
   FTXUI (`ftxui::screen`, `ftxui::dom`, `ftxui::component`). Same option.
 - Port feature `term` with dependencies `termcolor` and `ftxui` (the features
   maestro already asks for: none beyond the defaults it uses).
-- `owl-stl-config.cmake` finds termcolor (by `find_path`) and FTXUI again
-  when the package was built with `OWL_STL_TERM`.
+- `owl-config.cmake` finds termcolor (by `find_path`) and FTXUI again
+  when the package was built with `OWL_TERM`.
 - Headers under `include/owl/term/...` (`print/color/`, `print/`, `ui/`),
   sources under `src/term/ui/`, guards `OWL_TERM_<PATH>_H`.
 - `NOTICE` at the repository's root: termcolor (BSD-3-Clause, Ihor
@@ -155,8 +155,8 @@ From the files of the same names:
 ### maestro
 
 - An overlay port `ports/owl-stl` (the one owl-stl's CMakeLists comment
-  already announces) with the feature `term`; `find_package(owl-stl CONFIG
-  REQUIRED)` and `owl-stl::term-ui`.
+  already announces) with the feature `term`; `find_package(owl CONFIG
+  REQUIRED)` and `owl::term-ui`.
 - The moved files leave `src/ui/`; maestro's own code includes
   `owl/term/...`. Its existing tests (`test_messageline`, `test_screenlook`,
   `test_frameclock`, `test_menu`, `test_sidemenu`, `test_ui`,

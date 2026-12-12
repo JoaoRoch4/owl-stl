@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-// stl::fileinfo::readTags(): what the OwlView's writeTags() wrote, read
+// owl::fileinfo::readTags(): what the OwlView's writeTags() wrote, read
 // back from each format's own place, through the TagLib and Exiv2 wrappers
 // (taglib/, exiv2/) and the GIF's extension (image/gifxmp.h). A tag is the
 // user's text: unlike the info fields, nothing is trimmed nor dropped as an
 // "unknown" word (a tag may be called none).
 
-#include "stl/fileinfo/tags.h"
+#include "owl/fileinfo/tags.h"
 
 #include <algorithm>
 #include <array>
@@ -16,20 +16,20 @@
 #include <utility>
 
 #include "image/gifxmp.h"
-#include "stl/fileinfo/source.h"
+#include "owl/fileinfo/source.h"
 
-#if OWL_STL_TAGLIB
+#if OWL_TAGLIB
 #include "taglib/properties.h"
 #endif
-#if OWL_STL_EXIV2
+#if OWL_EXIV2
 #include "exiv2/xmp.h"
 #endif
 
-namespace stl::fileinfo {
+namespace owl::fileinfo {
 
 namespace {
 
-#if OWL_STL_TAGLIB
+#if OWL_TAGLIB
 /** The OwlView's own TagLib keys, beside the standard ones (tagfile.cpp). */
 constexpr std::string_view kTagsKey = "QTMP_TAGS";
 constexpr std::string_view kPostKey = "QTMP_POST";
@@ -108,7 +108,7 @@ std::string_view trimmed(std::string_view text) {
   return data;
 }
 
-#if OWL_STL_TAGLIB
+#if OWL_TAGLIB
 /**
  * An MP4's or a Matroska's: the app's QTMP_* properties (a TagLib MP4
  * freeform item, a Matroska SimpleTag), else Matroska's KEYWORDS.
@@ -142,7 +142,7 @@ std::optional<TagData> readTagLib(const std::string& /*path*/,
 }
 #endif
 
-#if OWL_STL_EXIV2
+#if OWL_EXIV2
 /**
  * An XMP packet's: dc:subject (the tags' texts), the post as the app's
  * qtmp:post or dc:source, and the app's qtmp: fields. Keys go by the
@@ -276,7 +276,7 @@ std::optional<TagData> readTags(std::string_view location) {
 }
 
 void setUpXmp() {
-#if OWL_STL_EXIV2
+#if OWL_EXIV2
   exiv2::setUp();
 #endif
 }
@@ -291,4 +291,4 @@ void addTags(const TagData& tags, FileInfoData& file, MediaInfoData& media) {
   if (!file.origin && tags.post) file.origin = tags.post;
 }
 
-}  // namespace stl::fileinfo
+}  // namespace owl::fileinfo

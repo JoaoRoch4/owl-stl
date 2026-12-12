@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-#include "stl/fileinfo/file.h"
+#include "owl/fileinfo/file.h"
 
 #include <algorithm>
 #include <filesystem>
 #include <string>
 #include <system_error>
 
-#include "stl/fileinfo/present.h"
+#include "owl/fileinfo/present.h"
 
-namespace stl::fileinfo {
+namespace owl::fileinfo {
 
 namespace {
 
@@ -58,4 +58,4 @@ std::optional<FileInfoData> readFile(std::string_view path) {
   return info;
 }
 
-}  // namespace stl::fileinfo
+}  // namespace owl::fileinfo

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-// A file's tags (owl-stl::fileinfo): the one reader the info window reads
+// A file's tags (owl::fileinfo): the one reader the info window reads
 // them with, and later the tag search, the tag index and the tags-only
 // window (the user, 2026-12-08: "as tags têm que estar funcionando
 // sempre"). It reads back exactly what the OwlView's writeTags() writes
@@ -10,8 +10,8 @@
 // beside the formats nothing writes inside. The design is the OwlView's
 // docs/superpowers/specs/2026-12-08-tags-design.md.
 
-#ifndef STL_FILEINFO_TAGS_H
-#define STL_FILEINFO_TAGS_H
+#ifndef OWL_FILEINFO_TAGS_H
+#define OWL_FILEINFO_TAGS_H
 
 #include <array>
 #include <optional>
@@ -19,9 +19,9 @@
 #include <string_view>
 #include <vector>
 
-#include "stl/fileinfo/file.h"
+#include "owl/fileinfo/file.h"
 
-namespace stl::fileinfo {
+namespace owl::fileinfo {
 
 /**
  * The namespaces a tag's text may name, as an image board's (Hydrus-style)
@@ -117,6 +117,6 @@ void setUpXmp();
  */
 void addTags(const TagData& tags, FileInfoData& file, MediaInfoData& media);
 
-}  // namespace stl::fileinfo
+}  // namespace owl::fileinfo
 
-#endif  // STL_FILEINFO_TAGS_H
+#endif  // OWL_FILEINFO_TAGS_H

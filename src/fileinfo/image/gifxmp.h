@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-// XMP inside a GIF (owl-stl::fileinfo, private), as the XMP specification
+// XMP inside a GIF (owl::fileinfo, private), as the XMP specification
 // (part 3) defines it: an application extension "XMP DataXMP" whose data is
 // the packet itself, not split into sub-blocks, then a 258-byte "magic
 // trailer" that lets a GIF reader skip it. Exiv2 reads no metadata from a
@@ -8,14 +8,14 @@
 // reading half of the OwlView's src/library/post/gifxmp.cpp, which writes
 // it, in plain C++.
 
-#ifndef STL_FILEINFO_IMAGE_GIFXMP_H
-#define STL_FILEINFO_IMAGE_GIFXMP_H
+#ifndef OWL_FILEINFO_IMAGE_GIFXMP_H
+#define OWL_FILEINFO_IMAGE_GIFXMP_H
 
 #include <optional>
 #include <string>
 #include <string_view>
 
-namespace stl::fileinfo::image {
+namespace owl::fileinfo::image {
 
 /**
  * The packet in gif's XMP extension, gif being a whole GIF file's bytes.
@@ -24,6 +24,6 @@ namespace stl::fileinfo::image {
  */
 [[nodiscard]] std::optional<std::string> gifXmp(std::string_view gif);
 
-}  // namespace stl::fileinfo::image
+}  // namespace owl::fileinfo::image
 
-#endif  // STL_FILEINFO_IMAGE_GIFXMP_H
+#endif  // OWL_FILEINFO_IMAGE_GIFXMP_H

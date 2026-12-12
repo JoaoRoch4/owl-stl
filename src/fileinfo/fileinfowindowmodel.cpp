@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-#include "stl/fileinfo/fileinfowindowmodel.h"
+#include "owl/fileinfo/fileinfowindowmodel.h"
 
 #include <utility>
 
-#include "stl/fileinfo/mediainfowindowmodel.h"
+#include "owl/fileinfo/mediainfowindowmodel.h"
 
-namespace stl::fileinfo {
+namespace owl::fileinfo {
 
 FileInfoWindowModel::FileInfoWindowModel(FileInfoData file)
     : file_(std::move(file)) {}
@@ -172,4 +172,4 @@ void MediaInfoWindowModel::ShowTagsSubMenuIfHave() {
   EndSection();
 }
 
-}  // namespace stl::fileinfo
+}  // namespace owl::fileinfo

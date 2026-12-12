@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-#include "stl/fileinfo/classify.h"
+#include "owl/fileinfo/classify.h"
 
 #include <algorithm>
 #include <array>
 #include <string>
 #include <string_view>
 
-#include "stl/fileinfo/source.h"
+#include "owl/fileinfo/source.h"
 
-#if OWL_STL_EXIV2
+#if OWL_EXIV2
 #include <exiv2/error.hpp>
 #include <exiv2/image.hpp>
 #endif
 
-namespace stl::fileinfo {
+namespace owl::fileinfo {
 
 namespace {
 
@@ -40,7 +40,7 @@ constexpr std::array<std::string_view, 5> kTextArtDemuxers{"tty", "bin", "xbin",
 constexpr std::array<std::string_view, 9> kPictureBrands{
     "mif1", "msf1", "heic", "heix", "heim", "heis", "avif", "avis", "crx"};
 
-#if OWL_STL_EXIV2
+#if OWL_EXIV2
 /**
  * Whether an Exiv2 image type is a picture. Its video types (QuickTime,
  * RIFF, Matroska, ASF, only built with EXV_ENABLE_VIDEO) are not, nor its
@@ -115,7 +115,7 @@ Kind kindOf(const std::optional<video::VideoInfoData>& probed, bool picture) {
  * here (the prompt: a corrupt file must not bring the window down).
  */
 bool isPicture(std::string_view location) {
-#if OWL_STL_EXIV2
+#if OWL_EXIV2
   if (isUrl(location)) return false;
   try {
     return isPictureType(Exiv2::ImageFactory::getType(std::string(location)));
@@ -133,4 +133,4 @@ Kind classify(std::string_view location,
   return kindOf(probed, isPicture(location));
 }
 
-}  // namespace stl::fileinfo
+}  // namespace owl::fileinfo

@@ -13,7 +13,7 @@ extern "C" {
 #include <span>
 #include <system_error>
 
-namespace stl::fileinfo::ffmpeg {
+namespace owl::fileinfo::ffmpeg {
 
 namespace {
 
@@ -159,4 +159,4 @@ std::optional<std::int64_t> bitRate(const AVStream& stream) {
   return presentPositive(value);
 }
 
-}  // namespace stl::fileinfo::ffmpeg
+}  // namespace owl::fileinfo::ffmpeg

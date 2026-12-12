@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-#ifndef STL_FILEINFO_VIDEO_VIDEOINFOWINDOWMODEL_H
-#define STL_FILEINFO_VIDEO_VIDEOINFOWINDOWMODEL_H
+#ifndef OWL_FILEINFO_VIDEO_VIDEOINFOWINDOWMODEL_H
+#define OWL_FILEINFO_VIDEO_VIDEOINFOWINDOWMODEL_H
 
-#include "stl/fileinfo/mediainfowindowmodel.h"
-#include "stl/fileinfo/video/videoinfo.h"
+#include "owl/fileinfo/mediainfowindowmodel.h"
+#include "owl/fileinfo/video/videoinfo.h"
 
-namespace stl::fileinfo::video {
+namespace owl::fileinfo::video {
 
 /**
  * The info window of a video file (the user's interface, 2026-12-08), on
@@ -108,6 +108,6 @@ class VideoInfoWindowModel : public MediaInfoWindowModel {
  */
 [[nodiscard]] MediaInfoData mediaInfoOf(const VideoInfoData& video);
 
-}  // namespace stl::fileinfo::video
+}  // namespace owl::fileinfo::video
 
-#endif  // STL_FILEINFO_VIDEO_VIDEOINFOWINDOWMODEL_H
+#endif  // OWL_FILEINFO_VIDEO_VIDEOINFOWINDOWMODEL_H

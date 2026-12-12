@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-// What any file holds, media or not (owl-stl::fileinfo): its name, where it
+// What any file holds, media or not (owl::fileinfo): its name, where it
 // is, its size and dates, and what the media share (copyright, rating,
 // comment, tags). Each field std::optional and empty when unknown.
 
-#ifndef STL_FILEINFO_FILE_H
-#define STL_FILEINFO_FILE_H
+#ifndef OWL_FILEINFO_FILE_H
+#define OWL_FILEINFO_FILE_H
 
 #include <chrono>
 #include <cstdint>
@@ -14,7 +14,7 @@
 #include <string_view>
 #include <vector>
 
-namespace stl::fileinfo {
+namespace owl::fileinfo {
 
 /** What a file is, by its content (classify(), Fase 2e). */
 enum class Kind {
@@ -59,6 +59,6 @@ struct MediaInfoData {
  */
 [[nodiscard]] std::optional<FileInfoData> readFile(std::string_view path);
 
-}  // namespace stl::fileinfo
+}  // namespace owl::fileinfo
 
-#endif  // STL_FILEINFO_FILE_H
+#endif  // OWL_FILEINFO_FILE_H

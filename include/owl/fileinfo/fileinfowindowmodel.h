@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-#ifndef STL_FILEINFO_FILEINFOWINDOWMODEL_H
-#define STL_FILEINFO_FILEINFOWINDOWMODEL_H
+#ifndef OWL_FILEINFO_FILEINFOWINDOWMODEL_H
+#define OWL_FILEINFO_FILEINFOWINDOWMODEL_H
 
 #include <optional>
 
-#include "stl/fileinfo/field.h"
-#include "stl/fileinfo/file.h"
+#include "owl/fileinfo/field.h"
+#include "owl/fileinfo/file.h"
 
-namespace stl::fileinfo {
+namespace owl::fileinfo {
 
 /**
  * The info window of any file (the user's interface, 2026-12-08): the
@@ -83,6 +83,6 @@ class FileInfoWindowModel {
   int shown_ = 0;
 };
 
-}  // namespace stl::fileinfo
+}  // namespace owl::fileinfo
 
-#endif  // STL_FILEINFO_FILEINFOWINDOWMODEL_H
+#endif  // OWL_FILEINFO_FILEINFOWINDOWMODEL_H

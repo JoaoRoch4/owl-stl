@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-// owl-stl::fileinfo's wrapper of Exiv2's XMP (private: no public header
+// owl::fileinfo's wrapper of Exiv2's XMP (private: no public header
 // names an Exiv2 type). It reads the XMP inside a picture, or decodes a
 // packet (a GIF's, a sidecar's), into plain strings; every Exiv2::Error
 // stays here and comes out as std::nullopt, so a corrupt file never brings
-// a reader down. Compiled only with OWL_STL_EXIV2
+// a reader down. Compiled only with OWL_EXIV2
 // (src/fileinfo/CMakeLists.txt).
 
-#ifndef STL_FILEINFO_EXIV2_XMP_H
-#define STL_FILEINFO_EXIV2_XMP_H
+#ifndef OWL_FILEINFO_EXIV2_XMP_H
+#define OWL_FILEINFO_EXIV2_XMP_H
 
 #include <functional>
 #include <map>
@@ -17,7 +17,7 @@
 #include <string_view>
 #include <vector>
 
-namespace stl::fileinfo::exiv2 {
+namespace owl::fileinfo::exiv2 {
 
 /**
  * An XMP packet's properties by Exiv2's key (Xmp.dc.subject,
@@ -45,6 +45,6 @@ void setUp();
 [[nodiscard]] std::optional<std::string> first(const XmpValues& xmp,
                                                std::string_view key);
 
-}  // namespace stl::fileinfo::exiv2
+}  // namespace owl::fileinfo::exiv2
 
-#endif  // STL_FILEINFO_EXIV2_XMP_H
+#endif  // OWL_FILEINFO_EXIV2_XMP_H

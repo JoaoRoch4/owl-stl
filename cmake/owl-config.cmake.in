@@ -1,0 +1,39 @@
+@PACKAGE_INIT@
+
+# owl::fileinfo, when the package was built with it, is a static library:
+# its consumer links the libraries it reads with, so they are found here
+# again, with the same names (PkgConfig::owl_libav, TagLib::tag,
+# Exiv2::exiv2lib) the exported target names.
+include(CMakeFindDependencyMacro)
+set(_owl_fileinfo @OWL_FILEINFO@)
+set(_owl_ffmpeg @OWL_FFMPEG@)
+set(_owl_taglib @OWL_TAGLIB@)
+set(_owl_exiv2 @OWL_EXIV2@)
+if(_owl_fileinfo)
+    if(_owl_ffmpeg)
+        find_dependency(PkgConfig)
+        pkg_check_modules(owl_libav REQUIRED IMPORTED_TARGET GLOBAL
+            libavformat>=60.16 libavcodec>=60.31 libavutil>=58.29)
+    endif()
+    if(_owl_taglib AND NOT TARGET TagLib::tag)
+        find_dependency(taglib CONFIG)
+    endif()
+    if(_owl_exiv2 AND NOT TARGET Exiv2::exiv2lib)
+        find_dependency(exiv2 CONFIG)
+    endif()
+endif()
+
+# owl::term-print, when the package was built with it, takes termcolor's
+# headers, found again here as the build found them (its port's CMake
+# package sits one folder too deep for find_package).
+set(_owl_term @OWL_TERM@)
+if(_owl_term)
+    find_path(OWL_TERMCOLOR_INCLUDE termcolor/termcolor.hpp REQUIRED)
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/owl-targets.cmake")
+if(_owl_term)
+    set_property(TARGET owl::term-print APPEND PROPERTY
+        INTERFACE_INCLUDE_DIRECTORIES "${OWL_TERMCOLOR_INCLUDE}")
+endif()
+check_required_components(owl)

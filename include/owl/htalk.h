@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-// stl::HTalk: signals and slots of our own, on stl::HDelegate (the user,
+// owl::HTalk: signals and slots of our own, on owl::HDelegate (the user,
 // 2026-12-07: "ser uma biblioteca de signals e slots própria via templates",
-// "a dos sigs e slots deixe HTalk", "elas ficam em ::stl::"). No heap: the
-// slots live in the HTalk itself. Part of the owl-stl package
+// "a dos sigs e slots deixe HTalk", "elas ficam em ::owl::"). No heap: the
+// slots live in the HTalk itself. Part of the owl package
 // (JoaoRoch4/owl-stl), which the OwlView gets through vcpkg.
 
-#ifndef STL_HTALK_H
-#define STL_HTALK_H
+#ifndef OWL_HTALK_H
+#define OWL_HTALK_H
 
 #include <algorithm>
 #include <array>
@@ -16,7 +16,7 @@
 
 #include "hdelegate.h"
 
-namespace stl {
+namespace owl {
 
 /** A signal of the function type Signature (`void(int)`): see the one below. */
 template <typename Signature, std::size_t Capacity = 8>
@@ -132,6 +132,6 @@ class HTalk<void(Args...), Capacity> {
   std::size_t removals_ = 0;
 };
 
-}  // namespace stl
+}  // namespace owl
 
-#endif  // STL_HTALK_H
+#endif  // OWL_HTALK_H

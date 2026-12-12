@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-// owl-stl::fileinfo's wrapper of TagLib (private: no public header names a
+// owl::fileinfo's wrapper of TagLib (private: no public header names a
 // TagLib type). It opens a file with RAII and gives its tags as TagLib's
 // unified properties, in UTF-8: a file TagLib can't open is std::nullopt.
-// Compiled only with OWL_STL_TAGLIB (src/fileinfo/CMakeLists.txt).
+// Compiled only with OWL_TAGLIB (src/fileinfo/CMakeLists.txt).
 
-#ifndef STL_FILEINFO_TAGLIB_PROPERTIES_H
-#define STL_FILEINFO_TAGLIB_PROPERTIES_H
+#ifndef OWL_FILEINFO_TAGLIB_PROPERTIES_H
+#define OWL_FILEINFO_TAGLIB_PROPERTIES_H
 
 #include <functional>
 #include <map>
@@ -15,7 +15,7 @@
 #include <string_view>
 #include <vector>
 
-namespace stl::fileinfo::taglib {
+namespace owl::fileinfo::taglib {
 
 /**
  * A file's tags as TagLib's PropertyMap has them: each key (uppercase:
@@ -35,6 +35,6 @@ using Properties = std::map<std::string, std::vector<std::string>, std::less<>>;
 [[nodiscard]] std::optional<std::string> first(const Properties& properties,
                                                std::string_view key);
 
-}  // namespace stl::fileinfo::taglib
+}  // namespace owl::fileinfo::taglib
 
-#endif  // STL_FILEINFO_TAGLIB_PROPERTIES_H
+#endif  // OWL_FILEINFO_TAGLIB_PROPERTIES_H

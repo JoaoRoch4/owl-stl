@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-// stl::fileinfo::video::probe(): a video's container, streams and tags,
+// owl::fileinfo::video::probe(): a video's container, streams and tags,
 // from FFmpeg's parameters and coded side data. Every value goes through
-// the wrapper (ffmpeg/avinput.h) or stl/fileinfo/present.h, so a sentinel
+// the wrapper (ffmpeg/avinput.h) or owl/fileinfo/present.h, so a sentinel
 // never reaches VideoInfoData.
 
-#include "stl/fileinfo/video/videoinfo.h"
+#include "owl/fileinfo/video/videoinfo.h"
 
 extern "C" {
 #include <libavutil/channel_layout.h>
@@ -26,11 +26,11 @@ extern "C" {
 
 #include "../ffmpeg/avinput.h"
 
-namespace stl::fileinfo::video {
+namespace owl::fileinfo::video {
 
 namespace {
 
-namespace av = stl::fileinfo::ffmpeg;
+namespace av = owl::fileinfo::ffmpeg;
 
 /** A rational of FFmpeg's metadata as a double; none for x/0. */
 std::optional<double> real(AVRational value) {
@@ -416,4 +416,4 @@ std::optional<VideoInfoData> probe(std::string_view location,
   return info;
 }
 
-}  // namespace stl::fileinfo::video
+}  // namespace owl::fileinfo::video

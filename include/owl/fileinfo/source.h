@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-// What a reader of owl-stl::fileinfo opens and how long it may wait.
+// What a reader of owl::fileinfo opens and how long it may wait.
 
-#ifndef STL_FILEINFO_SOURCE_H
-#define STL_FILEINFO_SOURCE_H
+#ifndef OWL_FILEINFO_SOURCE_H
+#define OWL_FILEINFO_SOURCE_H
 
 #include <chrono>
 #include <string_view>
 
-namespace stl::fileinfo {
+namespace owl::fileinfo {
 
 /** How a reader opens a file or a stream. */
 struct ProbeOptions {
@@ -36,6 +36,6 @@ struct ProbeOptions {
   return true;
 }
 
-}  // namespace stl::fileinfo
+}  // namespace owl::fileinfo
 
-#endif  // STL_FILEINFO_SOURCE_H
+#endif  // OWL_FILEINFO_SOURCE_H

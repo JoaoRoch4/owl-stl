@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-#ifndef STL_FILEINFO_MEDIAINFOWINDOWMODEL_H
-#define STL_FILEINFO_MEDIAINFOWINDOWMODEL_H
+#ifndef OWL_FILEINFO_MEDIAINFOWINDOWMODEL_H
+#define OWL_FILEINFO_MEDIAINFOWINDOWMODEL_H
 
-#include "stl/fileinfo/fileinfowindowmodel.h"
+#include "owl/fileinfo/fileinfowindowmodel.h"
 
-namespace stl::fileinfo {
+namespace owl::fileinfo {
 
 /**
  * The info window of media (images, videos, audio): what every kind can
@@ -50,6 +50,6 @@ class MediaInfoWindowModel : public FileInfoWindowModel {
   MediaInfoData media_;
 };
 
-}  // namespace stl::fileinfo
+}  // namespace owl::fileinfo
 
-#endif  // STL_FILEINFO_MEDIAINFOWINDOWMODEL_H
+#endif  // OWL_FILEINFO_MEDIAINFOWINDOWMODEL_H

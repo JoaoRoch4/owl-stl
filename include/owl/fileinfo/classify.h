@@ -5,16 +5,16 @@
 // extensão"): a picture, a video, an audio, or a plain file. Which window
 // model shows it follows from this.
 
-#ifndef STL_FILEINFO_CLASSIFY_H
-#define STL_FILEINFO_CLASSIFY_H
+#ifndef OWL_FILEINFO_CLASSIFY_H
+#define OWL_FILEINFO_CLASSIFY_H
 
 #include <optional>
 #include <string_view>
 
-#include "stl/fileinfo/file.h"
-#include "stl/fileinfo/video/videoinfo.h"
+#include "owl/fileinfo/file.h"
+#include "owl/fileinfo/video/videoinfo.h"
 
-namespace stl::fileinfo {
+namespace owl::fileinfo {
 
 /**
  * Whether a probed container is a picture's: an image demuxer of FFmpeg
@@ -48,6 +48,6 @@ namespace stl::fileinfo {
 [[nodiscard]] Kind classify(std::string_view location,
                             const std::optional<video::VideoInfoData>& probed);
 
-}  // namespace stl::fileinfo
+}  // namespace owl::fileinfo
 
-#endif  // STL_FILEINFO_CLASSIFY_H
+#endif  // OWL_FILEINFO_CLASSIFY_H

@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-// stl::HDelegate: a call kept by value and never on the heap (the user,
+// owl::HDelegate: a call kept by value and never on the heap (the user,
 // 2026-12-07: "crie uma classe HDelegate para ser um wrapper de ponteiro de
 // função C sem heap e ser uma biblioteca de signals e slots própria via
-// templates"; "elas ficam em ::stl::"). std::function may allocate what it
-// calls, which the projects' rules keep out. stl::HTalk (htalk.h) is the
-// signals and slots on it. Part of the owl-stl package
+// templates"; "elas ficam em ::owl::"). std::function may allocate what it
+// calls, which the projects' rules keep out. owl::HTalk (htalk.h) is the
+// signals and slots on it. Part of the owl package
 // (JoaoRoch4/owl-stl), which the OwlView gets through vcpkg.
 
-#ifndef STL_HDELEGATE_H
-#define STL_HDELEGATE_H
+#ifndef OWL_HDELEGATE_H
+#define OWL_HDELEGATE_H
 
 #include <cassert>
 #include <concepts>
@@ -19,7 +19,7 @@
 #include <utility>
 #include <variant>
 
-namespace stl {
+namespace owl {
 
 /** A call of the function type Signature (`void(int)`): see the one below. */
 template <typename Signature>
@@ -166,6 +166,6 @@ class HDelegate<R(Args...)> {
   Stub stub_ = nullptr;
 };
 
-}  // namespace stl
+}  // namespace owl
 
-#endif  // STL_HDELEGATE_H
+#endif  // OWL_HDELEGATE_H

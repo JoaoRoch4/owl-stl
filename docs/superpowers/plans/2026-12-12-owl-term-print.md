@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Move maestro's terminal colors and colored line (`palette.h`, `messageline.h/.cpp`, `LineColor::wanted()`) into owl-stl as the header-only `owl-stl::term-print` (`owl::term::print`, `owl::term::print::color`), and make maestro use it through vcpkg with its output unchanged.
+**Goal:** Move maestro's terminal colors and colored line (`palette.h`, `messageline.h/.cpp`, `LineColor::wanted()`) into owl-stl as the header-only `owl::term-print` (`owl::term::print`, `owl::term::print::color`), and make maestro use it through vcpkg with its output unchanged.
 
-**Architecture:** owl-stl gains an option `OWL_STL_TERM` and an INTERFACE target `owl-stl::term-print` over vcpkg's termcolor; maestro's own palette data (its `LinePart`, its line kinds) stays in maestro, and maestro's classes (`Palette`, `TermLook`, `PlainLook`, `MessageLine`, `LineLayout`) become thin layers over the library's templates, keeping their names and signatures so maestro's tests stay as they are. Plan 2 (`owl::term::ui`, FTXUI) is written after this one lands.
+**Architecture:** owl-stl gains an option `OWL_TERM` and an INTERFACE target `owl::term-print` over vcpkg's termcolor; maestro's own palette data (its `LinePart`, its line kinds) stays in maestro, and maestro's classes (`Palette`, `TermLook`, `PlainLook`, `MessageLine`, `LineLayout`) become thin layers over the library's templates, keeping their names and signatures so maestro's tests stay as they are. Plan 2 (`owl::term::ui`, FTXUI) is written after this one lands.
 
 **Tech Stack:** C++23, CMake ≥ 3.25, vcpkg (overlay port), termcolor, Catch2 (maestro's tests).
 
@@ -14,7 +14,7 @@
 
 - Namespaces exactly `owl::term::print` and `owl::term::print::color` (the user, 2026-12-12: "coloca em owl::term::ui e term::print", "e ::print::color").
 - termcolor comes from vcpkg, never copied; `NOTICE` credits termcolor (BSD-3-Clause, Ihor Kalnytskyi) and FTXUI (MIT, Arthur Sonzogni).
-- The core `owl-stl::owl-stl` stays dependency-free; `OWL_STL_TERM` is OFF by default.
+- The core `owl::owl` stays dependency-free; `OWL_TERM` is OFF by default.
 - Every owl-stl file starts with `// SPDX-License-Identifier: BSD-3-Clause`; code, comments and docs in English; Javadoc comments; each file includes the std headers it uses (no PCH); guards `OWL_TERM_<PATH>_H`; headers under `include/owl/term/`.
 - Google style: owl-stl's `.clang-format` is `BasedOnStyle: Google`; `clang-format --dry-run --Werror` clean on every file touched.
 - owl-stl version 0.5.0, the same in `project()`, `vcpkg.json` and maestro's port.
@@ -43,7 +43,7 @@
 - [ ] **Step 1:** Write `.clang-format` with the single line `BasedOnStyle: Google` (after the SPDX-free YAML header `---`). Add `.cache/`, `.#*` and `\#*#` to `.gitignore`. Add `set(CMAKE_EXPORT_COMPILE_COMMANDS ON)` after `project()`.
 - [ ] **Step 2: Check the effective style is Google**
 
-Run: `diff <(clang-format --style=file --dump-config include/stl/htalk.h) <(clang-format --style=Google --dump-config --assume-filename=include/stl/htalk.h) && echo same`
+Run: `diff <(clang-format --style=file --dump-config include/owl/htalk.h) <(clang-format --style=Google --dump-config --assume-filename=include/owl/htalk.h) && echo same`
 Expected: `same`
 
 - [ ] **Step 3:** Run `git ls-files -co --exclude-standard '*.c' '*.cc' '*.cpp' '*.cxx' '*.h' '*.hh' '*.hpp' | xargs clang-format -i`.
@@ -63,7 +63,7 @@ git commit -m "Estilo Google: o .clang-format e o projeto reformatado"
 
 **Files:**
 - Create: `include/owl/term/print/color/rgb.h`, `include/owl/term/print/color/gradient.h`, `include/owl/term/print/color/theme.h`, `include/owl/term/print/color/tones.h`, `include/owl/term/print/color/paint.h`, `src/term/headers.cpp`, `NOTICE`
-- Modify: `CMakeLists.txt`, `cmake/owl-stl-config.cmake.in`, `vcpkg.json`
+- Modify: `CMakeLists.txt`, `cmake/owl-config.cmake.in`, `vcpkg.json`
 
 **Interfaces:**
 - Produces (all `constexpr`/`inline`, namespace `owl::term::print::color`):
@@ -76,7 +76,7 @@ git commit -m "Estilo Google: o .clang-format e o projeto reformatado"
   - `struct Theme` with maestro's `UiTones` fields in its order (`frame_focused` … `rule`, 23 `Rgb`s) and `inline constexpr Theme kVulkanicAshes` (maestro's `kUi` values, its comment and the user's words of 2026-12-10 kept).
   - `template <class Part> struct PartTones { Part part{}; Named on_terminal = Named::kDefault; Rgb on_dark; Rgb on_light; };`
   - In `paint.h` (includes `<termcolor/termcolor.hpp>`): `using Paint = std::ostream& (*)(std::ostream&);` `template <std::uint8_t kR, std::uint8_t kG, std::uint8_t kB> inline constexpr Paint kInk` / `kPaper` (termcolor's `color` / `on_color`); `constexpr Paint paint_of(Named)` (maestro's `kNamedPaints`; `nullptr` for `kDefault`); `inline void put_weight(std::ostream&, const Weight&)`.
-- Produces (CMake): option `OWL_STL_TERM` (OFF); INTERFACE target `owl-stl-term-print`, alias and `EXPORT_NAME` `owl-stl::term-print` / `term-print`; termcolor found by `find_path(OWL_STL_TERMCOLOR_INCLUDE termcolor/termcolor.hpp REQUIRED)` (its port's CMake package sits one folder too deep), given as `$<BUILD_INTERFACE:…>`; the installed config runs the same `find_path` and appends it to `owl-stl::term-print`'s `INTERFACE_INCLUDE_DIRECTORIES`; the object library `owl-stl-term-headers` (top level only, not installed) compiling `src/term/headers.cpp`, which includes every `owl/term` header (a compile check, and clangd's compile command for them).
+- Produces (CMake): option `OWL_TERM` (OFF); INTERFACE target `owl-term-print`, alias and `EXPORT_NAME` `owl::term-print` / `term-print`; termcolor found by `find_path(OWL_TERMCOLOR_INCLUDE termcolor/termcolor.hpp REQUIRED)` (its port's CMake package sits one folder too deep), given as `$<BUILD_INTERFACE:…>`; the installed config runs the same `find_path` and appends it to `owl::term-print`'s `INTERFACE_INCLUDE_DIRECTORIES`; the object library `owl-term-headers` (top level only, not installed) compiling `src/term/headers.cpp`, which includes every `owl/term` header (a compile check, and clangd's compile command for them).
 - Produces (vcpkg): `vcpkg.json` version `0.5.0` and a feature `term` depending on `termcolor`.
 
 - [ ] **Step 1:** Write `src/term/headers.cpp` including every header listed above, plus these compile-time checks:
@@ -98,8 +98,8 @@ static_assert(color::paint_of(color::Named::kDefault) == nullptr);
 
 - [ ] **Step 2: Run it to see it fail**
 
-Run: `cmake -S . -B build -G Ninja -DOWL_STL_TERM=ON -DCMAKE_TOOLCHAIN_FILE=$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake -DVCPKG_MANIFEST_FEATURES=term && cmake --build build`
-Expected: FAIL (no `OWL_STL_TERM` option or no `owl/term` headers yet).
+Run: `cmake -S . -B build -G Ninja -DOWL_TERM=ON -DCMAKE_TOOLCHAIN_FILE=$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake -DVCPKG_MANIFEST_FEATURES=term && cmake --build build`
+Expected: FAIL (no `OWL_TERM` option or no `owl/term` headers yet).
 
 - [ ] **Step 3:** Write the five headers, the CMake option and targets, the config's `find_path`, the `term` feature and version in `vcpkg.json`, `project(owl-stl VERSION 0.5.0 …)`, and `NOTICE` (termcolor's BSD-3-Clause text with "Copyright (c) 2013, Ihor Kalnytskyi", FTXUI's MIT text with "Copyright (c) 2019 Arthur Sonzogni", each naming its vcpkg port). `paint.h`'s comment says indicators' copy of termcolor shares the include guard, so termcolor must come first in a TU that has both.
 - [ ] **Step 4: Run it to see it pass, then the install**
@@ -115,7 +115,7 @@ Expected: only `done`.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add CMakeLists.txt cmake/owl-stl-config.cmake.in vcpkg.json NOTICE include/owl src/term
+git add CMakeLists.txt cmake/owl-config.cmake.in vcpkg.json NOTICE include/owl src/term
 git commit -m "owl::term::print::color: as cores do terminal, do maestro, sobre o termcolor do vcpkg"
 ```
 
@@ -163,7 +163,7 @@ static_assert(print::Look<print::PlainLook<TestPart, int>, TestPart, int>);
 Run: `cmake --build build`
 Expected: FAIL (`owl/term/print/termlook.h` not found).
 
-- [ ] **Step 3:** Write the five headers. Update owl-stl's `CLAUDE.md`: "Os dois alvos" becomes three (the new `owl-stl::term-print`, its option, termcolor's `find_path`, the `NOTICE`), and "Quem usa" names maestro's port.
+- [ ] **Step 3:** Write the five headers. Update owl-stl's `CLAUDE.md`: "Os dois alvos" becomes three (the new `owl::term-print`, its option, termcolor's `find_path`, the `NOTICE`), and "Quem usa" names maestro's port.
 - [ ] **Step 4: Run it to see it pass; then a behavior check against maestro's expectation**
 
 Run: `cmake --build build` (Expected: OK). Then build and run a scratch program (not committed) in `/tmp/claude-10404/s/518328549481/scratchpad/term-check/` against the Task 2 install prefix that draws `Line<TestPart, TestPalette::Context, TermLook<TestPalette>>({{TestPart::kA, "abcdefghijklmnop"}}, {0}).draw(out, 10)` and checks that `draw` returns 3 and `out.str()` is red + `"abcdefghi"` + reset + `"\n"`, then `"    "` + red + `"jklmn"` + reset + `"\n"`, then `"    "` + red + `"op"` + reset + `"\n"` (at 10 columns the first row holds 9 characters and the indented ones 5; red is `termcolor::red`'s escape, reset `termcolor::reset`'s), with `termcolor::colorize(out)` applied first.
@@ -187,11 +187,11 @@ Expected: the push succeeds; note `REF` and the SHA512 for Task 4.
 All of this task happens in `~/projects/maestro-build/.claude/worktrees/owl-term-print`, branch `claude/owl-term-print`, created with `git worktree add .claude/worktrees/owl-term-print -b claude/owl-term-print origin/main`.
 
 **Files:**
-- Create: `ports/owl-stl/portfile.cmake`, `ports/owl-stl/vcpkg.json`
+- Create: `ports/owl/portfile.cmake`, `ports/owl/vcpkg.json`
 - Modify: `vcpkg.json`, `CMakePresets.json`, `CMakeLists.txt`, `src/ui/palette.h`, `src/ui/messageline.h`, `src/ui/messageline.cpp`, `src/ui/linecolor.cpp`, `tests/test_messageline.cpp` (new cases only), `CLAUDE.md`
 
 **Interfaces:**
-- Consumes: Tasks 2 and 3, from the package `owl-stl 0.5` (`owl-stl::term-print`).
+- Consumes: Tasks 2 and 3, from the package `owl-stl 0.5` (`owl::term-print`).
 - Produces (maestro, names and signatures unchanged): `Rgb`, `Named`, `Weight`, `NamedRgb`, `PartTones`, `HeatStop`, `UiTones` become aliases of the library's (`PartTones` = `color::PartTones<LinePart>`, `HeatStop` = `color::GradientStop`, `UiTones` = `color::Theme`); `Palette::kHeatStops = color::kHeat`, `kNamedRgb = color::kNamedRgb`, `kUi = color::kVulkanicAshes`, `heat_at`/`heat`/`light`/`rgb_of` call `gradient_at`/`gradient`/`light`/`rgb_of`; `kParts`, `kKinds`, `tones()`, `weight(kind, shaded)` stay maestro's. A new `struct BuildPalette : Palette` meets `TermPalette` (`Part = LinePart`, `Context { LineColor::Kind kind; std::int64_t seconds; }`, `kShade = kHeatStops`, `kShadeStep = 15`, `weight(part, context, shaded)` is `Palette::weight(context.kind, shaded)` for `LinePart::kText` and `{}` otherwise). `LinePiece`, `LinePieces`, `LineRow` are aliases of `Piece<LinePart>`, `Pieces<LinePart>`, `Row<LinePart>`; `LineLayout` is `owl::term::print::Layout`; `Paint`, `kInk`, `kPaper` are the library's; `TermLook::put(out, part, kind, seconds)` forwards to `owl::term::print::TermLook<BuildPalette>::put(out, part, {kind, seconds})`, `TermLook::kShadeStep` stays 15; `PlainLook` keeps its four-argument `put`; `LineLook` stays maestro's concept; `MessageLine<Look>` keeps its constructor `(LinePieces, LineColor::Kind, std::int64_t)` and draws through an `owl::term::print::Line` with a forwarding look; `LineColor::wanted()` returns `owl::term::print::colors_wanted()`.
 
 - [ ] **Step 1: Write the new tests** (in `tests/test_messageline.cpp`, beside the existing ones, which stay untouched)
@@ -229,12 +229,12 @@ TEST_CASE("NO_COLOR empty", "[messageline]") {
 Run (in the cloud, the cheap way): `git push -u origin claude/owl-term-print && gh workflow run maestro.yml -R JoaoRoch4/maestro-build --ref claude/owl-term-print`, then poll the run as the OwlView cloud-builds skill says.
 Expected: green. If one fails, today's behavior differs from the Review Focus line: fix the test to today's behavior and tell the user.
 
-- [ ] **Step 3:** Write the port: OwlView's `ports/owl-stl/portfile.cmake` and `vcpkg.json` (`~/projects/OwlView/ports/owl-stl/`) copied, with Task 3's `REF`/`SHA512`, version `0.5.0`, a feature `term` (`termcolor`; `-DOWL_STL_TERM=ON` through `vcpkg_check_features`), and `OWL_STL_TERM` added to `MAYBE_UNUSED_VARIABLES`. Add `{"name": "owl-stl", "features": ["term"]}` to `vcpkg.json`, `"VCPKG_OVERLAY_PORTS": "${sourceDir}/ports/owl-stl"` to the presets `termux` and `fedora` (the tests' presets inherit them), and in `CMakeLists.txt` `find_package(owl-stl 0.5 CONFIG REQUIRED)` and `owl-stl::term-print` linked `PUBLIC` to `maestro_core`.
+- [ ] **Step 3:** Write the port: OwlView's `ports/owl-stl/portfile.cmake` and `vcpkg.json` (`~/projects/OwlView/ports/owl-stl/`) copied into `ports/owl` (the port is named `owl` since the rename), with Task 3's `REF`/`SHA512`, version `0.5.0`, a feature `term` (`termcolor`; `-DOWL_TERM=ON` through `vcpkg_check_features`), and `OWL_TERM` added to `MAYBE_UNUSED_VARIABLES`. Add `{"name": "owl", "features": ["term"]}` to `vcpkg.json`, `"VCPKG_OVERLAY_PORTS": "${sourceDir}/ports/owl"` to the presets `termux` and `fedora` (the tests' presets inherit them), and in `CMakeLists.txt` `find_package(owl 0.5 CONFIG REQUIRED)` and `owl::term-print` linked `PUBLIC` to `maestro_core`.
 - [ ] **Step 4:** Rewrite `palette.h`, `messageline.h`, `messageline.cpp` and `linecolor.cpp` as the Interfaces block says; `messageline.cpp` keeps only `TermLook::put/end`. Each comment that quoted the user stays beside the code it explains, or moves into owl-stl with it.
 - [ ] **Step 5: Cloud run on the branch**
 
 Run: `git push && gh workflow run maestro.yml -R JoaoRoch4/maestro-build --ref claude/owl-term-print`, then poll.
-Expected: green, with `owl-stl` built by vcpkg and no other port rebuilt (the run's vcpkg step lists only `owl-stl` as built).
+Expected: green, with `owl` built by vcpkg and no other port rebuilt (the run's vcpkg step lists only `owl` as built).
 
 - [ ] **Step 6: Native proof** (when the phone is free, cool and charging; ask first if a build of the user's is running)
 
@@ -247,5 +247,5 @@ Update maestro's `CLAUDE.md` (the colors live in owl-stl's `owl::term::print`; t
 
 ```bash
 git add ports vcpkg.json CMakePresets.json CMakeLists.txt src/ui tests/test_messageline.cpp CLAUDE.md
-git commit -m "As cores e a linha vêm do owl::term::print, pelo port do owl-stl"
+git commit -m "As cores e a linha vêm do owl::term::print, pelo port do owl"
 ```

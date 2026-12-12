@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-// What makes a field present (owl-stl::fileinfo): a field shows only when
+// What makes a field present (owl::fileinfo): a field shows only when
 // the file really has it. FFmpeg, TagLib and Exiv2 each say "unknown" in
 // their own way (0, 0/1, "und", "----"...); every reader turns those into
 // std::nullopt through the rules here, so no window ever draws an empty
@@ -8,8 +8,8 @@
 // only a library's sentinel goes. The rules per field are listed in
 // docs/fileinfo-presence.md of the OwlView.
 
-#ifndef STL_FILEINFO_PRESENT_H
-#define STL_FILEINFO_PRESENT_H
+#ifndef OWL_FILEINFO_PRESENT_H
+#define OWL_FILEINFO_PRESENT_H
 
 #include <concepts>
 #include <cstdint>
@@ -17,7 +17,7 @@
 #include <string>
 #include <string_view>
 
-namespace stl::fileinfo {
+namespace owl::fileinfo {
 
 /**
  * A fraction as FFmpeg keeps them (an aspect ratio, a frame rate): both
@@ -69,6 +69,6 @@ template <typename T>
   return std::nullopt;
 }
 
-}  // namespace stl::fileinfo
+}  // namespace owl::fileinfo
 
-#endif  // STL_FILEINFO_PRESENT_H
+#endif  // OWL_FILEINFO_PRESENT_H

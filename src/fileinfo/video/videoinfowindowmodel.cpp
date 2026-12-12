@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-#include "stl/fileinfo/video/videoinfowindowmodel.h"
+#include "owl/fileinfo/video/videoinfowindowmodel.h"
 
 #include <utility>
 
-namespace stl::fileinfo::video {
+namespace owl::fileinfo::video {
 
 VideoInfoWindowModel::VideoInfoWindowModel(FileInfoData file,
                                            MediaInfoData media,
@@ -411,4 +411,4 @@ MediaInfoData mediaInfoOf(const VideoInfoData& video) {
   };
 }
 
-}  // namespace stl::fileinfo::video
+}  // namespace owl::fileinfo::video

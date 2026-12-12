@@ -5,7 +5,7 @@
 #include <array>
 #include <cstddef>
 
-namespace stl::fileinfo::image {
+namespace owl::fileinfo::image {
 
 namespace {
 
@@ -106,4 +106,4 @@ std::optional<std::string> gifXmp(std::string_view gif) {
   return std::nullopt;
 }
 
-}  // namespace stl::fileinfo::image
+}  // namespace owl::fileinfo::image

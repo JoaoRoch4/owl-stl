@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-// The vocabulary between an info window model (owl-stl::fileinfo) and the
+// The vocabulary between an info window model (owl::fileinfo) and the
 // UI that draws it: the sections, the fields, and a field's raw value. The
 // model decides what exists and in what order; the UI words and formats
 // each field (translated, with its locale), so the same model serves a Qt
 // window, a terminal or an editor.
 
-#ifndef STL_FILEINFO_FIELD_H
-#define STL_FILEINFO_FIELD_H
+#ifndef OWL_FILEINFO_FIELD_H
+#define OWL_FILEINFO_FIELD_H
 
 #include <chrono>
 #include <cstdint>
@@ -15,11 +15,11 @@
 #include <variant>
 #include <vector>
 
-#include "stl/fileinfo/file.h"
-#include "stl/fileinfo/present.h"
-#include "stl/fileinfo/video/videoinfo.h"
+#include "owl/fileinfo/file.h"
+#include "owl/fileinfo/present.h"
+#include "owl/fileinfo/video/videoinfo.h"
 
-namespace stl::fileinfo {
+namespace owl::fileinfo {
 
 /** The window's sections, in the order Show() opens them. */
 enum class Section {
@@ -141,6 +141,6 @@ using FieldValue =
                  const video::DolbyVision*, const video::AudioTrack*,
                  const video::SubtitleTrack*, const video::DataTrack*>;
 
-}  // namespace stl::fileinfo
+}  // namespace owl::fileinfo
 
-#endif  // STL_FILEINFO_FIELD_H
+#endif  // OWL_FILEINFO_FIELD_H

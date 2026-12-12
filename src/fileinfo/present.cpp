@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-#include "stl/fileinfo/present.h"
+#include "owl/fileinfo/present.h"
 
 #include <algorithm>
 #include <array>
 
-namespace stl::fileinfo {
+namespace owl::fileinfo {
 
 namespace {
 
@@ -40,4 +40,4 @@ std::optional<std::string> presentText(std::string_view raw) {
   return std::string(text);
 }
 
-}  // namespace stl::fileinfo
+}  // namespace owl::fileinfo

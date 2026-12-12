@@ -8,7 +8,7 @@
 #include <taglib/tstring.h>
 #include <taglib/tstringlist.h>
 
-namespace stl::fileinfo::taglib {
+namespace owl::fileinfo::taglib {
 
 /**
  * Without the audio properties: only the tags are wanted, and reading the
@@ -40,4 +40,4 @@ std::optional<std::string> first(const Properties& properties,
   return found->second.front();
 }
 
-}  // namespace stl::fileinfo::taglib
+}  // namespace owl::fileinfo::taglib

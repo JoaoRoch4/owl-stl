@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-// owl-fileinfo-dump <file or URL>...: prints what owl-stl::fileinfo's
+// owl-fileinfo-dump <file or URL>...: prints what owl::fileinfo's
 // readers find, one "section.field: value" line per field that is set and
 // nothing for a field that is not, which is exactly what a window draws.
-// Built with OWL_STL_FILEINFO_TOOLS, to check the readers on real files.
+// Built with OWL_FILEINFO_TOOLS, to check the readers on real files.
 
-#include <stl/fileinfo/libraries.h>
-#include <stl/fileinfo/video/videoinfo.h>
+#include <owl/fileinfo/libraries.h>
+#include <owl/fileinfo/video/videoinfo.h>
 
 #include <chrono>
 #include <cstdint>
@@ -20,8 +20,8 @@
 
 namespace {
 
-namespace fi = stl::fileinfo;
-namespace video = stl::fileinfo::video;
+namespace fi = owl::fileinfo;
+namespace video = owl::fileinfo::video;
 
 /** One line for a field, when it is set. */
 void field(std::string_view name, const std::optional<std::string>& value) {

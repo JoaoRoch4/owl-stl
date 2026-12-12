@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-// owl-stl::fileinfo's wrapper of FFmpeg (private: no public header names an
+// owl::fileinfo's wrapper of FFmpeg (private: no public header names an
 // FFmpeg type). It opens an input with RAII and a timeout, and turns every
 // FFmpeg sentinel the readers meet into std::nullopt, so the readers only
 // ever see a value that is really in the file.
 
-#ifndef STL_FILEINFO_FFMPEG_AVINPUT_H
-#define STL_FILEINFO_FFMPEG_AVINPUT_H
+#ifndef OWL_FILEINFO_FFMPEG_AVINPUT_H
+#define OWL_FILEINFO_FFMPEG_AVINPUT_H
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -24,10 +24,10 @@ extern "C" {
 #include <string_view>
 #include <vector>
 
-#include "stl/fileinfo/present.h"
-#include "stl/fileinfo/source.h"
+#include "owl/fileinfo/present.h"
+#include "owl/fileinfo/source.h"
 
-namespace stl::fileinfo::ffmpeg {
+namespace owl::fileinfo::ffmpeg {
 
 /**
  * An open input: the format context and the deadline its interrupt
@@ -116,6 +116,6 @@ class Input {
 /** A stream's bit rate in bits per second; none when FFmpeg says 0. */
 [[nodiscard]] std::optional<std::int64_t> bitRate(const AVStream& stream);
 
-}  // namespace stl::fileinfo::ffmpeg
+}  // namespace owl::fileinfo::ffmpeg
 
-#endif  // STL_FILEINFO_FFMPEG_AVINPUT_H
+#endif  // OWL_FILEINFO_FFMPEG_AVINPUT_H
