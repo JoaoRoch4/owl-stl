@@ -151,6 +151,23 @@ From the files of the same names:
 - Thread-safety annotations (`OWL_TERM_GUARDED_BY`, `OWL_TERM_EXCLUDES`,
   `OWL_TERM_REQUIRES`...) in a header of the library, in place of maestro's
   `MAESTRO_*` ones; `Overloaded` comes along where it is used.
+- **A face per window** (the user, 2026-12-12: "cria um método para mudar
+  a fonte ou tamanho em uma linha e janela específica", "eu quero que o
+  menu do maestro tenha uma fonte e um tamanho e a janela de log outra
+  fonte e outro tamanho", "o maestro já é praticamente outra janela com as
+  próprias regras"). A terminal program cannot change the font: the
+  terminal owns it, for the whole screen (Termux's `~/.termux/font.ttf`
+  and pinch zoom; Windows' `SetCurrentConsoleFontEx` and xterm's OSC 50 are
+  whole-window too). So each window (a `Page`, a menu, a line kind) gets a
+  face, as Emacs does: a style (bold, italic, dim, underline), a letter set
+  where wanted (Unicode's mathematical letters look like another font, but
+  break copying and search), and a scale: 1 as the terminal draws, 2 or 3 as
+  letters drawn with block characters (`▀▄█`) in any terminal, Termux
+  included; where the terminal can size text itself (kitty's text-sizing
+  protocol; DEC double-width and double-height lines in xterm, Konsole and
+  Windows Terminal), the real size in place of the blocks. maestro's menu
+  at scale 2 and its log at 1 is the first use. Only an app that draws its
+  own pixels (the terminal the user plans) gets a real font per window.
 
 ### maestro
 
