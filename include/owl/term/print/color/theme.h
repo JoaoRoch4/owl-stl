@@ -39,9 +39,15 @@ struct Theme {
   Rgb hint;              /**< Hints and the status line's words. */
   Rgb rule;              /**< The lines between the parts. */
   /**
+   * The text on the background, where a part has no face of its own (the
+   * user, 2026-12-12: "clareia o texto apagado da tela de boas-vindas").
+   */
+  Rgb text;
+  /**
    * The background under everything, so the terminal's own shows nowhere
    * (the user, 2026-12-12: "desenha o fundo tbm por deixar o do termux
-   * buga", "tipo o do powershell 7").
+   * buga"; first PowerShell's blue, "tipo o do powershell 7", then "faz um
+   * roxo escuro de fundo").
    */
   Rgb back;
 };
@@ -53,8 +59,8 @@ struct Theme {
  * #384589, plum #47366d, violet #5a4485, mist #dde2f4), the OwlView's
  * palette (its src/presentation/style/colors.cpp); what has the keys in the
  * retro neon (cyan #05d9e8, pink #ff2a6d, violet #b967ff, yellow #fffb96).
- * The background is PowerShell's console blue, #012456 (Windows PowerShell
- * sets the console's DarkMagenta to it, hence the user's "roxo escuro").
+ * The background is a soft dark purple, #261b3a, under the plum and violet
+ * tones; the text on it the Vulkan mist, #dde2f4.
  */
 inline constexpr Theme kVulkanicAshes{
     .frame_focused = {.r = 0x05, .g = 0xd9, .b = 0xe8},
@@ -80,7 +86,8 @@ inline constexpr Theme kVulkanicAshes{
     .key = {.r = 0xb9, .g = 0x67, .b = 0xff},
     .hint = {.r = 0x9a, .g = 0x9a, .b = 0x9a},
     .rule = {.r = 0x3e, .g = 0x3e, .b = 0x3e},
-    .back = {.r = 0x01, .g = 0x24, .b = 0x56},
+    .text = {.r = 0xdd, .g = 0xe2, .b = 0xf4},
+    .back = {.r = 0x26, .g = 0x1b, .b = 0x3a},
 };
 
 }  // namespace owl::term::print::color

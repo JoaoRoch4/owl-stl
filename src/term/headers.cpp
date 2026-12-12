@@ -42,8 +42,10 @@ static_assert(!color::rgb_of(color::Named::kDefault).has_value());
 static_assert(color::kVulkanicAshes.frame_focused ==
               color::Rgb{0x05, 0xd9, 0xe8});
 static_assert(color::kVulkanicAshes.rule == color::Rgb{0x3e, 0x3e, 0x3e});
-// Its background, PowerShell's console blue.
-static_assert(color::kVulkanicAshes.back == color::Rgb{0x01, 0x24, 0x56});
+// Its background, a dark purple, and the text on it.
+static_assert(color::kVulkanicAshes.back == color::Rgb{0x26, 0x1b, 0x3a});
+static_assert(color::kVulkanicAshes.text == color::Rgb{0xdd, 0xe2, 0xf4});
+static_assert(!color::light(color::kVulkanicAshes.back));
 
 // The terminal's own color has no termcolor function.
 static_assert(color::paint_of(color::Named::kDefault) == nullptr);
