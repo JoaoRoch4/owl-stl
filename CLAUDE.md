@@ -52,6 +52,16 @@ Decisões do usuário de 2026-12-08, no desenho da janela de informação única
 
 Documentos citados nos comentários que moram no OwlView: o `docs/superpowers/specs/2026-12-08-tags-design.md` (no branch `feat/tags`). O `docs/fileinfo-presence.md` e o `PROMPT_CLAUDE_CODE.md` (o prompt do usuário, em `prompts/owl-info-windows.zip` do OwlView) não estão na `main` dele.
 
+## Windows (pendente)
+
+A stl tem de funcionar no Windows e no Linux também (o usuário, 2026-12-12: "ele tem que funcionar no Windows e no Linux também"), mas fica para quando ele tiver o ambiente pronto ("esquece o Windows por enquanto a gente resolve quando eu tiver com env pronto"). O que já se sabe, sem nada mudado:
+
+- **O termcolor no Windows usa a API do console por padrão, e nesse modo as cores de 24 bits (`color<r, g, b>`, `on_color<r, g, b>`) não escrevem nada:** o fundo por tempo e o tema sumiriam sem erro. A saída: `TERMCOLOR_USE_ANSI_ESCAPE_SEQUENCES` no alvo `owl::term-print` no Windows (`$<$<PLATFORM_ID:Windows>:…>`) e o `colors_wanted()` ligando o `ENABLE_VIRTUAL_TERMINAL_PROCESSING` (`SetConsoleMode`), falso se não der.
+- O `<windows.h>` (que o termcolor inclui) define as macros `min` e `max`: o `std::min`/`std::max` dos headers do `owl::term` quebraria. Escreva `(std::min)(…)` ali, em vez de impor o `NOMINMAX` a quem usa.
+- As flags de aviso do `fileinfo` são do gcc e do clang: no MSVC, `/W4 /permissive- /we4668` (o `/we4668` é o `-Werror=undef`).
+- O `fileinfo` passa os caminhos às bibliotecas por `path.string()` (`file.cpp`, `avinput.cpp`, `taglib/properties.cpp`, `exiv2/xmp.cpp`): no Windows isso usa a página de código ANSI, e um nome com acento não abre. É preciso UTF-8 para o FFmpeg e caminhos largos para a TagLib e a Exiv2.
+- Não há build para Windows em lugar nenhum (nem no maestro). O Termux tem o `x86_64-w64-mingw32-g++`, que serve para conferir se compila (pelo `native`); a prova de verdade é um CI com o MSVC.
+
 ## Convenções
 
 - Todo arquivo começa com `// SPDX-License-Identifier: BSD-3-Clause`, mas o `LICENSE` do repositório é a GPL-3.0: os dois não batem. Pergunte ao usuário antes de mexer em qualquer um.
