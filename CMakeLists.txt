@@ -29,7 +29,7 @@
 # apart and off by default too (OWL_TERM): owl::term-print, the colors and
 # lines of a terminal stream on vcpkg's termcolor (credited in NOTICE).
 cmake_minimum_required(VERSION 3.21)
-project(owl VERSION 0.5.1 LANGUAGES CXX)
+project(owl VERSION 0.6.1 LANGUAGES CXX)
 # For clangd (build/compile_commands.json).
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -42,6 +42,21 @@ option(OWL_FILEINFO_TOOLS
     "owl::fileinfo's owl-fileinfo-dump, to check the readers on real files" OFF)
 option(OWL_TERM
     "owl::term-print: owl::term's terminal colors and lines, on termcolor" OFF)
+option(OWL_SERIAL
+    "owl::serial: structs to MessagePack and files, on reflect-cpp" OFF)
+
+# owl_speed(<target>): the library's own compiled code at -O3, for speed
+# only, size no concern (the user, 2026-12-12: "liga a otimizaçao maxima 03
+# sem preservar espaço"), in every build but Debug, whatever the consumer's
+# build type or vcpkg's triplet asks: the -O3 comes after theirs on the line,
+# and the last -O wins. Out goes what only saves size: -ffunction-sections
+# and -fdata-sections (the NDK's toolchain adds them, so the app's
+# --gc-sections can drop code), which also keeps each function where the
+# optimizer laid it out. MSVC has no such flags (/O2 is its fastest).
+function(owl_speed target)
+    target_compile_options(${target} PRIVATE
+        "$<$<AND:$<NOT:$<CONFIG:Debug>>,$<CXX_COMPILER_ID:Clang,AppleClang,GNU>>:-O3;-fno-function-sections;-fno-data-sections>")
+endfunction()
 
 add_library(owl INTERFACE)
 add_library(owl::owl ALIAS owl)
@@ -90,6 +105,37 @@ endif()
 # Installed only as a project of its own (vcpkg); inside another project's
 # build it is a part of the tree. owl::fileinfo goes into the same
 # export, and owl-config.cmake finds again the libraries it links.
+# owl::serial (the user, 2026-12-12: "uma lib proprietaria", "Usa binario em
+# vez de json"): templates on reflect-cpp's MessagePack in the headers, and
+# what isn't a template (the atomic write, the errno helpers) compiled once
+# into libowl.a (the user, 2026-12-12: "compila o owlstl para um .a").
+if(OWL_SERIAL)
+    find_package(reflectcpp CONFIG REQUIRED)
+    add_library(owl-serial STATIC src/serial/serial.cpp)
+    add_library(owl::serial ALIAS owl-serial)
+    set_target_properties(owl-serial PROPERTIES
+        EXPORT_NAME serial
+        OUTPUT_NAME owl)
+    target_compile_features(owl-serial PUBLIC cxx_std_23)
+    target_include_directories(owl-serial PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:include>)
+    target_link_libraries(owl-serial PUBLIC reflectcpp::reflectcpp)
+    owl_speed(owl-serial)
+    if(PROJECT_IS_TOP_LEVEL)
+        target_compile_options(owl-serial PRIVATE
+            "$<$<CXX_COMPILER_ID:Clang,AppleClang,GNU>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wsign-conversion;-Wold-style-cast>")
+    endif()
+    # Every owl::serial header compiled on its own, with the warnings: only
+    # when this is the project being built.
+    if(PROJECT_IS_TOP_LEVEL)
+        add_library(owl-serial-headers OBJECT src/serial/headers.cpp)
+        target_link_libraries(owl-serial-headers PRIVATE owl-serial)
+        target_compile_options(owl-serial-headers PRIVATE
+            "$<$<CXX_COMPILER_ID:Clang,AppleClang,GNU>:${owl_log_warnings}>")
+    endif()
+endif()
+
 if(PROJECT_IS_TOP_LEVEL)
     include(GNUInstallDirs)
     include(CMakePackageConfigHelpers)
@@ -97,13 +143,20 @@ if(PROJECT_IS_TOP_LEVEL)
     if(OWL_FILEINFO)
         install(TARGETS owl-fileinfo EXPORT owl-targets)
     endif()
-    # owl::term's headers need termcolor: only in a package built with it.
+    # owl::term's headers need termcolor, and owl::serial's reflect-cpp:
+    # each only in a package built with it.
+    set(owl_excluded "")
     if(OWL_TERM)
         install(TARGETS owl-term-print EXPORT owl-targets)
-        install(DIRECTORY include/owl TYPE INCLUDE)
     else()
-        install(DIRECTORY include/owl TYPE INCLUDE PATTERN term EXCLUDE)
+        list(APPEND owl_excluded PATTERN term EXCLUDE)
     endif()
+    if(OWL_SERIAL)
+        install(TARGETS owl-serial EXPORT owl-targets)
+    else()
+        list(APPEND owl_excluded PATTERN serial EXCLUDE)
+    endif()
+    install(DIRECTORY include/owl TYPE INCLUDE ${owl_excluded})
     install(EXPORT owl-targets
         NAMESPACE owl::
         DESTINATION ${CMAKE_INSTALL_DATADIR}/owl)
