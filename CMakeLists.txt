@@ -29,7 +29,7 @@
 # apart and off by default too (OWL_TERM): owl::term-print, the colors and
 # lines of a terminal stream on vcpkg's termcolor (credited in NOTICE).
 cmake_minimum_required(VERSION 3.21)
-project(owl VERSION 0.5.0 LANGUAGES CXX)
+project(owl VERSION 0.5.1 LANGUAGES CXX)
 # For clangd (build/compile_commands.json).
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -49,6 +49,17 @@ target_compile_features(owl INTERFACE cxx_std_23)
 target_include_directories(owl INTERFACE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include>)
+
+# owl::log's headers compiled on their own, with their values checked (and
+# clangd's flags for them): only when this is the project being built.
+if(PROJECT_IS_TOP_LEVEL)
+    add_library(owl-log-headers OBJECT src/log/headers.cpp)
+    target_link_libraries(owl-log-headers PRIVATE owl)
+    set(owl_log_warnings -Wall -Wextra -Wpedantic -Wconversion
+        -Wsign-conversion -Wold-style-cast)
+    target_compile_options(owl-log-headers PRIVATE
+        "$<$<CXX_COMPILER_ID:Clang,AppleClang,GNU>:${owl_log_warnings}>")
+endif()
 
 if(OWL_FILEINFO)
     add_subdirectory(src/fileinfo)

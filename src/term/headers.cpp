@@ -14,6 +14,7 @@
 #include "owl/term/print/color/tones.h"
 #include "owl/term/print/layout.h"
 #include "owl/term/print/line.h"
+#include "owl/term/print/logsink.h"
 #include "owl/term/print/look.h"
 #include "owl/term/print/terminal.h"
 #include "owl/term/print/termlook.h"
