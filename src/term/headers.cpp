@@ -4,11 +4,19 @@
 // the others before it, and clangd takes its flags from this file. The
 // static_asserts pin the values moved from maestro's src/ui/palette.h.
 
+#include <array>
+#include <cstdint>
+
 #include "owl/term/print/color/gradient.h"
 #include "owl/term/print/color/paint.h"
 #include "owl/term/print/color/rgb.h"
 #include "owl/term/print/color/theme.h"
 #include "owl/term/print/color/tones.h"
+#include "owl/term/print/layout.h"
+#include "owl/term/print/line.h"
+#include "owl/term/print/look.h"
+#include "owl/term/print/terminal.h"
+#include "owl/term/print/termlook.h"
 
 namespace {
 
@@ -37,4 +45,38 @@ static_assert(color::kVulkanicAshes.rule == color::Rgb{0x3e, 0x3e, 0x3e});
 // The terminal's own color has no termcolor function.
 static_assert(color::paint_of(color::Named::kDefault) == nullptr);
 
+// A palette as a user of TermLook writes one: its parts' tones, a shade by
+// the seconds, a weight per part.
+namespace print = owl::term::print;
+enum class TestPart { kA, kB };
+struct TestPalette {
+  using Part = TestPart;
+  struct Context {
+    std::int64_t seconds = 0;
+  };
+  static constexpr auto kParts = std::to_array<color::PartTones<TestPart>>(
+      {{.part = TestPart::kA,
+        .on_terminal = color::Named::kRed,
+        .on_dark = {255, 255, 255},
+        .on_light = {0, 0, 0}}});
+  static constexpr auto& kShade = color::kHeat;
+  static constexpr std::int64_t kShadeStep = 15;
+  static constexpr std::int64_t seconds(const Context& c) { return c.seconds; }
+  static constexpr color::Weight weight(TestPart, const Context&, bool) {
+    return {};
+  }
+};
+static_assert(print::TermPalette<TestPalette>);
+static_assert(
+    print::Look<print::TermLook<TestPalette>, TestPart, TestPalette::Context>);
+static_assert(print::Look<print::PlainLook<TestPart, int>, TestPart, int>);
+
 }  // namespace
+
+// The templates' bodies compiled too, not only their concepts: TermLook's
+// tables are made here from TestPalette's constants.
+template class owl::term::print::TermLook<TestPalette>;
+template class owl::term::print::Line<TestPart, TestPalette::Context,
+                                      owl::term::print::TermLook<TestPalette>>;
+template class owl::term::print::Line<
+    TestPart, int, owl::term::print::PlainLook<TestPart, int>>;

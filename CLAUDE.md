@@ -6,19 +6,21 @@ O `owl-stl` é a biblioteca C++23 própria do usuário para o OwlView, o maestro
 
 **Um nome só, `owl`** (desde 2026-12-12, o usuário: "tira esse namespace stl e deixa só o owl", "porque ficou três namespaces redundantes aí, owl-stl também"): o namespace do C++ é `::owl` (antes `::stl`), os headers ficam em `include/owl/` (antes `stl/`), o pacote do CMake é `owl` (`find_package(owl)`, alvos `owl::owl`, `owl::fileinfo`, `owl::term-print`; antes `owl-stl::`), o port do vcpkg é `owl` e as opções e macros são `OWL_*` (antes `OWL_STL_*`). Só o repositório continua `owl-stl`.
 
-## Os dois alvos
+## Os três alvos
 
 - **`owl::owl`**: só headers, sem dependência nenhuma e **sem nada do Qt** (o maestro-build não tem Qt). `owl::HDelegate` (`include/owl/hdelegate.h`): uma chamada guardada por valor em três palavras, **nunca no heap**; existe porque o `std::function` pode alocar, o que as regras dos projetos proíbem. `owl::HTalk` (`htalk.h`): sinais e slots sobre o `HDelegate`, com os slots dentro do próprio `HTalk` (`Capacity`, 8 por padrão; um cheio recusa o próximo), sem threads (partilhe sob uma trava). O membro é `say()` e nada se chama `emit`, `signals` ou `slots`: o header compila ao lado dos do Qt, que os tem como macros.
 - **`owl::fileinfo`** (`src/fileinfo/`, biblioteca estática, desligada por padrão: `OWL_FILEINFO`): o que um arquivo contém, lido pelo FFmpeg, pela TagLib e pela Exiv2, para as janelas de informação do OwlView e de outros apps. Quem usa só o `::owl` (o maestro) nunca pode puxar essas bibliotecas.
+- **`owl::term-print`** (só headers, desligado por padrão: `OWL_TERM`; a feature `term` do vcpkg): a interface de terminal do maestro como biblioteca de templates (o usuário, 2026-12-12: "coloca em owl::term::ui e term::print", "e ::print::color"), para os próximos apps de terminal nascerem com a cara dele. `owl::term::print::color` (`include/owl/term/print/color/`): `Rgb`, as cores com nome, o gradiente (`kHeat`, o fundo pelo tempo que uma linha levou), o tema `kVulkanicAshes` e, sobre o termcolor, `kInk`/`kPaper` e `paint_of()`. `owl::term::print`: a linha em linhas da largura do terminal (`Layout`, `Piece`, `Row`), o conceito `Look`, o `PlainLook`, o `TermLook<P>` (as cores de um `TermPalette` de quem usa: as partes da linha são um enum dele) e o `Line<Part, Context, Look>`. **O termcolor vem do vcpkg, nunca copiado** (o usuário: "baixa o termcolor pelo vcpkg e deixa os créditos"): o `NOTICE` traz as licenças dele e do FTXUI. O port do termcolor instala o pacote CMake uma pasta funda demais, então ele é achado por `find_path(OWL_TERMCOLOR_INCLUDE termcolor/termcolor.hpp)`, no build e de novo no `owl-config.cmake`. A cópia do termcolor que vem dentro do indicators tem o mesmo include guard: num arquivo com os dois, o termcolor tem de vir primeiro, senão falta o `color<r, g, b>` de 24 bits. O `owl::term::ui` (as telas do FTXUI) é o plano 2 (`docs/superpowers/`).
 
 O comentário do `CMakeLists.txt` cita um `HJni` e um port de overlay no `ports/` do maestro-build: nenhum dos dois existe ainda (2026-12-12).
 
 ## Build
 
-Não há presets, testes nem CI neste repositório.
+Não há presets nem CI neste repositório, e os testes moram em quem usa (abaixo). A única conferência daqui é o `src/term/headers.cpp` (com o `OWL_TERM`): compila cada header do `owl::term` sozinho, fixa os valores do maestro com `static_assert` e instancia o `TermLook` e o `Line`; ele também dá ao clangd as flags dos headers.
 
 ```sh
 cmake -S . -B build -G Ninja && cmake --install build --prefix <dir>   # só os headers (conferido 2026-12-12)
+cmake -S . -B build -G Ninja -DOWL_TERM=ON -DCMAKE_TOOLCHAIN_FILE=$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake -DVCPKG_MANIFEST_FEATURES=term && cmake --build build   # o termcolor do vcpkg; compila o src/term/headers.cpp
 cmake -S . -B build -G Ninja -DOWL_FILEINFO=ON -DOWL_FILEINFO_TOOLS=ON && cmake --build build
 build/src/fileinfo/owl-fileinfo-dump <arquivo ou URL>...   # uma linha "seção.campo: valor" por campo presente
 ```
@@ -28,14 +30,14 @@ build/src/fileinfo/owl-fileinfo-dump <arquivo ou URL>...   # uma linha "seção.
 - `find_package(... GLOBAL)`: as bibliotecas são `PRIVATE`, mas uma biblioteca estática as passa ao link de quem a consome, em outra pasta, onde o alvo importado precisa ser visto.
 - Os avisos do `fileinfo` (`PRIVATE`): `-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wold-style-cast -Wnon-virtual-dtor -Werror=undef`.
 - **A versão** (`project(owl VERSION …)`) é a do pacote, separada da do app: suba-a quando um header mudar, para o binary cache do vcpkg perceber.
-- O install (`owl-config.cmake`; os alvos `owl::owl` e, com o `OWL_FILEINFO`, `owl::fileinfo`) só acontece quando este é o projeto de cima (`PROJECT_IS_TOP_LEVEL`), o caso do vcpkg. O `owl-config.cmake` acha de novo as bibliotecas que o `fileinfo` estático linka, com os mesmos nomes (`PkgConfig::owl_libav`, `TagLib::tag`, `Exiv2::exiv2lib`), e as macros `OWL_*` saem exportadas como `0` ou `1` literais (um `$<BOOL:…>` iria para o export sem avaliar).
+- O install (`owl-config.cmake`; os alvos `owl::owl` e, com o `OWL_FILEINFO`, `owl::fileinfo`, e com o `OWL_TERM`, `owl::term-print`; sem ele, os headers do `owl::term` não são instalados) só acontece quando este é o projeto de cima (`PROJECT_IS_TOP_LEVEL`), o caso do vcpkg. O `owl-config.cmake` acha de novo as bibliotecas que o `fileinfo` estático linka, com os mesmos nomes (`PkgConfig::owl_libav`, `TagLib::tag`, `Exiv2::exiv2lib`), e as macros `OWL_*` saem exportadas como `0` ou `1` literais (um `$<BOOL:…>` iria para o export sem avaliar).
 
 ## Quem usa e onde estão os testes
 
 - **O OwlView recebe a stl pelo vcpkg** (desde 2026-12-12, o usuário: "o pacote também é aqui agora"): o port de overlay `ports/owl` dele baixa um commit daqui (`REF` e `SHA512` no `portfile.cmake`) e instala com a feature `fileinfo`; o `cmake/owlstl.cmake` dele faz `find_package(owl CONFIG REQUIRED)`. **Uma mudança aqui só chega ao app com um commit lá:** o `REF` novo, o `SHA512` do arquivo `https://github.com/JoaoRoch4/owl-stl/archive/<REF>.tar.gz` (`curl -sL … | sha512sum`) e a mesma versão no `vcpkg.json` do port, que é a do `project()` daqui e a do `vcpkg.json` daqui. O port pede o `ffmpeg[avcodec,avformat]`, o `exiv2[xmp]` e a `taglib` sem as features padrão: outra feature mudaria o hash ABI do FFmpeg nos manifestos do OwlView e o recompilaria (horas no celular).
 - **Os testes estão no OwlView** (`tests/`: `tst_hdelegate`, `tst_fileinfo*`, `tst_inforeader`, `tst_mediaindex`, `tst_infopage`…) e rodam na nuvem dele (o workflow `Tests`; nunca no celular).
 - No OwlView as três bibliotecas são obrigatórias, no app e nos testes (o usuário, 2026-12-08: "no app owlview todas devem estar ligadas"): o `cmake/owlstl.cmake` para o configure se uma estiver desligada, ou se a Exiv2 veio sem BMFF (a feature `bmff` do vcpkg, nos dois manifestos dele), e o adaptador Qt faz `static_assert` nas macros. O adaptador Qt e a janela QML ficam no app (`src/media/info/`, `owl::media::info`), não aqui.
-- O maestro-build não usa a stl na `main` dele: só o branch `claude/hdelegate` (worktree `.claude/worktrees/hdelegate`) tem uma cópia do `HDelegate` e do `HTalk` em `src/stl/`.
+- **O maestro-build** recebe o `owl::term` pelo port de overlay `ports/owl` dele, com a feature `term` (o mesmo `REF`/`SHA512` a subir), desde o plano 1 do `owl::term`; os testes de tela e de linha dele (`tests/test_messageline.cpp` e os outros) são os testes do `owl::term`. Um branch dele, `claude/hdelegate`, ainda tem uma cópia antiga do `HDelegate` e do `HTalk` em `src/stl/`.
 
 ## `owl::fileinfo` por dentro
 
