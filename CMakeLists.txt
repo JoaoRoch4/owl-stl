@@ -29,7 +29,7 @@
 # apart and off by default too (OWL_TERM): owl::term-print, the colors and
 # lines of a terminal stream on vcpkg's termcolor (credited in NOTICE).
 cmake_minimum_required(VERSION 3.21)
-project(owl VERSION 0.8.0 LANGUAGES CXX)
+project(owl VERSION 0.9.0 LANGUAGES CXX)
 # For clangd (build/compile_commands.json).
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -44,6 +44,8 @@ option(OWL_TERM
     "owl::term-print: owl::term's terminal colors and lines, on termcolor" OFF)
 option(OWL_SERIAL
     "owl::serial: structs to MessagePack and files, on reflect-cpp" OFF)
+option(OWL_QT
+    "owl::qt-core: the Qt part that compiles (src/external/qt), needs Qt 6" OFF)
 
 # owl_speed(<target>): the library's own compiled code at -O3, for speed
 # only, size no concern (the user, 2026-12-12: "liga a otimizaçao maxima 03
@@ -78,6 +80,14 @@ endif()
 
 if(OWL_FILEINFO)
     add_subdirectory(src/fileinfo)
+endif()
+
+# owl::qt-core (the user, 2026-12-14: "A owl-stl que ja existe", "Ja tem a
+# pasta external/qt"): the only place this build looks for Qt, and only when
+# asked. Apps take src/external/qt from source instead (its CMakeLists.txt
+# says why), so it is never installed.
+if(OWL_QT)
+    add_subdirectory(src/external/qt)
 endif()
 
 if(OWL_TERM)
@@ -145,7 +155,9 @@ if(PROJECT_IS_TOP_LEVEL)
     endif()
     # owl::term's headers need termcolor, and owl::serial's reflect-cpp:
     # each only in a package built with it.
-    set(owl_excluded "")
+    # owl::qt-core's headers have no library in the package (apps build it
+    # from source): only the header-only log/ is installed.
+    set(owl_excluded REGEX "external/qt/core" EXCLUDE)
     if(OWL_TERM)
         install(TARGETS owl-term-print EXPORT owl-targets)
     else()
