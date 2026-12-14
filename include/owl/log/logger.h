@@ -25,6 +25,7 @@
 #endif
 
 #include "owl/hdelegate.h"
+#include "owl/log/format.h"
 #include "owl/log/level.h"
 
 /**
@@ -47,8 +48,6 @@
  */
 namespace owl::log {
 
-/** The longest message a Record carries; a longer one is cut, ending "...". */
-inline constexpr std::size_t kMessageSize = 1024;
 
 /** One message, as a sink receives it. */
 struct Record {
@@ -110,24 +109,6 @@ inline void write_stderr(const Record& record) {
   std::fwrite(line.data(), 1, size, stderr);
 }
 
-/**
- * A message's format, checked when the app compiles, and where it was
- * written: the call's location comes in as the default argument of this
- * constructor, which is how a function, not a macro, learns its caller's
- * file and line.
- */
-template <class... Args>
-struct Format {
-  template <class Text>
-    requires std::convertible_to<const Text&, std::string_view>
-  consteval Format(  // NOLINT(google-explicit-constructor)
-      const Text& text,
-      std::source_location where = std::source_location::current())
-      : text(text), where(where) {}
-
-  std::format_string<Args...> text; /**< The format, as std::format's. */
-  std::source_location where;       /**< The call that logs. */
-};
 
 namespace detail {
 

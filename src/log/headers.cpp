@@ -2,6 +2,7 @@
 // Every owl::log header, compiled once on its own: each must build without
 // the others before it, and clangd takes its flags from this file. The
 // static_asserts pin the names and the levels a build starts at.
+#include "owl/log/format.h"
 #include "owl/log/level.h"
 #include "owl/log/logger.h"
 
