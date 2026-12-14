@@ -36,13 +36,16 @@ namespace owl::external::qt::log {
 /** One line, as a sink gets it. */
 struct Record {
   owl::log::Level level = owl::log::Level::kInfo; /**< How much it matters. */
-  QString message;             /**< The text, formatted. */
-  QString category;            /**< Its Category's name; empty for Qt's own. */
-  std::source_location where;  /**< The call; empty for a forwarded line. */
-  QDateTime time;              /**< When. */
+  QString message;                                /**< The text, formatted. */
+  QString category;           /**< Its Category's name; empty for Qt's own. */
+  std::source_location where; /**< The call; empty for a forwarded line. */
+  QDateTime time;             /**< When. */
 };
 
-/** Where the records go: called on the thread that logged, under a lock. */
+/**
+ * Where the records go: called on the thread that logged, outside the
+ * Logger's lock, so from several threads at once: it guards its own state.
+ */
 using Sink = HDelegate<void(const Record&)>;
 
 namespace detail {
@@ -122,7 +125,8 @@ class Logger {
       const auto written = std::format_to_n(
           buffer.data(), static_cast<std::ptrdiff_t>(buffer.size()),
           format.text, std::forward<Args>(args)...);
-      size = owl::log::detail::fit(buffer, static_cast<std::size_t>(written.size));
+      size =
+          owl::log::detail::fit(buffer, static_cast<std::size_t>(written.size));
     } catch (const std::exception&) {
       // A format that fails at run time: say so instead of throwing.
       constexpr std::string_view kFailed =
@@ -175,8 +179,8 @@ class Logger {
    * A message already written elsewhere (Qt's own, the script's), passed
    * as it is: no format, the same level checks.
    */
-  void forward(const Category& category, owl::log::Level level,
-               QString message, std::source_location where) const {
+  void forward(const Category& category, owl::log::Level level, QString message,
+               std::source_location where) const {
     if (!wants(category, level)) return;
     deliver(category.name(), level, std::move(message), where);
   }
@@ -199,14 +203,24 @@ class Logger {
     const Record record{
         .level = level,
         .message = std::move(message),
-        .category = QString::fromUtf8(
-            category.data(), static_cast<qsizetype>(category.size())),
+        .category = QString::fromUtf8(category.data(),
+                                      static_cast<qsizetype>(category.size())),
         .where = where,
         .time = QDateTime::currentDateTime()};
-    const std::scoped_lock lock(mutex_);
-    if (!sink_) return;
+    // The sink is copied under the lock and called outside it (the user,
+    // 2026-12-14: "Revisa se nada esta bloqueando a main theread e a de ui"):
+    // held across the call, one thread's line made every other thread's
+    // wait (perf: a quarter of a busy log's time in the lock's wait and
+    // wake). A sink is called from many threads at once, so it guards its
+    // own state (Ring, Fanout's sinks, the app's file writer).
+    Sink sink;
+    {
+      const std::scoped_lock lock(mutex_);
+      sink = sink_;
+    }
+    if (!sink) return;
     detail::in_sink() = true;
-    sink_(record);
+    sink(record);
     detail::in_sink() = false;
   }
 
