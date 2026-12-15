@@ -54,7 +54,8 @@ class TileGrid {
   /** The last, coarsest level: the whole picture in the view. */
   int coarsest() const { return level_count_ - 1; }
 
-  /** A level's size in pixels: the picture's, halved level times, rounded up. */
+  /** A level's size in pixels: the picture's, halved level times, rounded up.
+   */
   QSize levelSize(int level) const;
 
   /**

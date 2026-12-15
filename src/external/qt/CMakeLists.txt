@@ -46,10 +46,15 @@ target_link_libraries(owl-qt-core PUBLIC Qt6::Core)
 # 2026-12-15: "Vai pelo visualizador próprio de ponta a ponta usando a gpu",
 # "coloca ele na STL e só chama pelo código do app"). Headers in
 # include/owl/external/qt/image/, namespace owl::external::qt::image.
-add_library(owl-qt-image STATIC image/tilegrid.cpp)
+# The headers with Q_OBJECT are listed too, for AUTOMOC to see them.
+add_library(owl-qt-image STATIC
+    image/tilegrid.cpp
+    image/tiledecoder.cpp
+    ${owl_qt_root}/include/owl/external/qt/image/tiledecoder.h)
 add_library(owl::qt-image ALIAS owl-qt-image)
 set_target_properties(owl-qt-image PROPERTIES
     EXPORT_NAME qt-image
+    AUTOMOC ON
     OWL_VERSION "${owl_qt_version}")
 target_compile_features(owl-qt-image PUBLIC cxx_std_23)
 target_include_directories(owl-qt-image PUBLIC

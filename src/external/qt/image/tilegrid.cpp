@@ -10,9 +10,7 @@ namespace owl::external::qt::image {
 namespace {
 
 // a / 2^shift, rounded up.
-int halved(int a, int shift) {
-  return (a + (1 << shift) - 1) >> shift;
-}
+int halved(int a, int shift) { return (a + (1 << shift) - 1) >> shift; }
 
 // The square of the distance between two points.
 double distance2(QPointF a, QPointF b) {
@@ -76,13 +74,13 @@ QList<TileKey> TileGrid::tilesIn(int level, const QRectF& area) const {
   const int columns = (size.width() + kTileSize - 1) / kTileSize;
   const int rows = (size.height() + kTileSize - 1) / kTileSize;
   // The tiles touched by the area: its right and bottom edges are open.
-  const int left = std::clamp(static_cast<int>(inside.left() / span), 0,
-                              columns - 1);
+  const int left =
+      std::clamp(static_cast<int>(inside.left() / span), 0, columns - 1);
   const int top =
       std::clamp(static_cast<int>(inside.top() / span), 0, rows - 1);
-  const int right = std::clamp(
-      static_cast<int>(std::ceil(inside.right() / span)) - 1, left,
-      columns - 1);
+  const int right =
+      std::clamp(static_cast<int>(std::ceil(inside.right() / span)) - 1, left,
+                 columns - 1);
   const int bottom = std::clamp(
       static_cast<int>(std::ceil(inside.bottom() / span)) - 1, top, rows - 1);
   QList<TileKey> keys;
