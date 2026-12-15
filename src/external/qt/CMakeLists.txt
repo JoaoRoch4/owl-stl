@@ -12,7 +12,9 @@
 cmake_minimum_required(VERSION 3.21)
 
 # The repository's root, whichever project added this folder.
-cmake_path(SET owl_qt_root NORMALIZE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+# ABSOLUTE, not cmake_path NORMALIZE: that keeps a trailing slash, and the
+# comparison with CMAKE_SOURCE_DIR below never matched.
+get_filename_component(owl_qt_root "${CMAKE_CURRENT_SOURCE_DIR}/../../.." ABSOLUTE)
 
 # The package's version, read from the root's project(): the app compares it
 # with the one vcpkg gave (find_package(owl)), so the headers of both come

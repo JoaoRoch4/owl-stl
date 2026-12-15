@@ -29,7 +29,7 @@
 # apart and off by default too (OWL_TERM): owl::term-print, the colors and
 # lines of a terminal stream on vcpkg's termcolor (credited in NOTICE).
 cmake_minimum_required(VERSION 3.21)
-project(owl VERSION 0.11.0 LANGUAGES CXX)
+project(owl VERSION 0.14.0 LANGUAGES CXX)
 # For clangd (build/compile_commands.json).
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -46,6 +46,8 @@ option(OWL_SERIAL
     "owl::serial: structs to MessagePack and files, on reflect-cpp" OFF)
 option(OWL_QT
     "owl::qt-core: the Qt part that compiles (src/external/qt), needs Qt 6" OFF)
+option(OWL_VKL
+    "owl::vk and owl::gl: Upper-Level-Vulkan's vkl and vkg (src/external/vkl)" OFF)
 
 # owl_speed(<target>): the library's own compiled code at -O3, for speed
 # only, size no concern (the user, 2026-12-12: "liga a otimizaçao maxima 03
@@ -88,6 +90,13 @@ endif()
 # says why), so it is never installed.
 if(OWL_QT)
     add_subdirectory(src/external/qt)
+endif()
+
+# owl::vk and owl::gl (the user, 2026-12-15: "Owl::vk e owl::gl"): fetched
+# from Upper-Level-Vulkan only when asked, never installed (apps take
+# src/external/vkl from source, like src/external/qt).
+if(OWL_VKL)
+    add_subdirectory(src/external/vkl)
 endif()
 
 if(OWL_TERM)
@@ -158,6 +167,8 @@ if(PROJECT_IS_TOP_LEVEL)
     # owl::qt-core's headers have no library in the package (apps build it
     # from source): only the header-only log/ is installed.
     set(owl_excluded REGEX "external/qt/core" EXCLUDE)
+    # owl/vk and owl/gl name vkl's headers, which no package has.
+    list(APPEND owl_excluded PATTERN vk EXCLUDE PATTERN gl EXCLUDE)
     if(OWL_TERM)
         install(TARGETS owl-term-print EXPORT owl-targets)
     else()

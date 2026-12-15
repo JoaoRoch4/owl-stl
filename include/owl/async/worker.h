@@ -5,10 +5,15 @@
 // written or deleted, an fsync, a settings sync) is posted here instead. The
 // thread starts with the first task and stop() ends it; the next task starts
 // it again, so an idle worker costs no thread. It is the shape of the log's
-// LogThread (owl/external/qt/log/logthread.h) for any work.
+// LogThread (owl/external/qt/log/logthread.h) for any work. Since 0.12.0 the
+// thread is RAII about its own life too (the user, 2026-12-15: "adiciona
+// raii nas threads assim elas deletam depois de servir"): once it has served
+// its queue and waited its linger with nothing to do, it ends by itself, and
+// the next task starts another.
 #ifndef OWL_ASYNC_WORKER_H
 #define OWL_ASYNC_WORKER_H
 
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
@@ -35,7 +40,19 @@ enum class Posted {
  */
 class Worker {
  public:
-  Worker() = default;
+  /** How long an idle thread waits for a task before it ends by default. */
+  static constexpr std::chrono::milliseconds kLinger{2000};
+  /** A linger that never ends: the thread stays until stop() or close(). */
+  static constexpr std::chrono::milliseconds kKeep =
+      std::chrono::milliseconds::max();
+
+  /**
+   * A worker whose thread ends after linger with nothing to do (kKeep: never
+   * by itself). A short linger saves the idle thread; a longer one saves
+   * starting a thread for each task of a slow trickle.
+   */
+  explicit Worker(std::chrono::milliseconds linger = kLinger)
+      : linger_(linger) {}
   ~Worker() { close(); }
   Worker(const Worker&) = delete;
   Worker& operator=(const Worker&) = delete;
@@ -43,6 +60,7 @@ class Worker {
   /** Queues the task (starting the thread), or runs it here once closed. */
   Posted post(Task task) {
     bool wake = false;
+    std::jthread ended;  // One that ended idle: joined here, off the lock.
     {
       const std::scoped_lock lock(mutex_);
       if (!closed_) {
@@ -51,8 +69,13 @@ class Worker {
         wake = queue_.empty();
         queue_.push_back(std::move(task));
         ++added_;
+        if (idle_ended_) {
+          ended = std::move(thread_);
+          idle_ended_ = false;
+        }
         if (!thread_.joinable()) {
           thread_ = std::jthread([this](std::stop_token stop) { run(stop); });
+          wake = false;  // A new thread looks at the queue first.
         }
       }
     }
@@ -64,11 +87,14 @@ class Worker {
     return Posted::kQueued;
   }
 
-  /** Whether the thread runs. */
+  /** Whether the thread runs (one that ended idle doesn't). */
   [[nodiscard]] bool running() const {
     const std::scoped_lock lock(mutex_);
-    return thread_.joinable();
+    return thread_.joinable() && !idle_ended_;
   }
+
+  /** How long an idle thread waits for a task before it ends. */
+  [[nodiscard]] std::chrono::milliseconds linger() const { return linger_; }
 
   /** Whether the caller is the worker's own thread. */
   [[nodiscard]] bool on_worker() const {
@@ -84,8 +110,9 @@ class Worker {
     std::unique_lock lock(mutex_);
     if (thread_.get_id() == std::this_thread::get_id()) return;
     const std::uint64_t target = added_;
-    done_.wait(lock,
-               [this, target] { return ran_ >= target || !thread_.joinable(); });
+    done_.wait(lock, [this, target] {
+      return ran_ >= target || !thread_.joinable() || idle_ended_;
+    });
   }
 
   /** Runs what is queued and ends the thread; a task after it starts it. */
@@ -97,8 +124,20 @@ class Worker {
  private:
   void run(const std::stop_token& stop) {
     std::unique_lock lock(mutex_);
+    const auto has_work = [this] { return !queue_.empty(); };
     while (true) {
-      wake_.wait(lock, stop, [this] { return !queue_.empty(); });
+      const bool woken =
+          linger_ == kKeep ? wake_.wait(lock, stop, has_work)
+                           : wake_.wait_for(lock, stop, linger_, has_work);
+      if (!woken) {
+        if (stop.stop_requested()) break;
+        // Served and idle for linger_: the thread ends, and the next post()
+        // joins it and starts another. Under the lock, so a task posted now
+        // sees idle_ended_ and is never left for a thread that has gone.
+        idle_ended_ = true;
+        done_.notify_all();
+        break;
+      }
       std::deque<Task> batch;
       batch.swap(queue_);
       lock.unlock();
@@ -121,6 +160,7 @@ class Worker {
       // running, and the owner's stop() or destructor ends it.
       if (thread_.get_id() == std::this_thread::get_id()) return;
       thread = std::move(thread_);
+      idle_ended_ = false;
     }
     // The thread runs the tasks queued before it saw the request.
     thread.request_stop();
@@ -147,6 +187,8 @@ class Worker {
   std::uint64_t ran_ = 0;    // Under mutex_.
   std::jthread thread_;      // Under mutex_.
   bool closed_ = false;      // Under mutex_.
+  bool idle_ended_ = false;  // Under mutex_: thread_ returned from run().
+  const std::chrono::milliseconds linger_;
 };
 
 }  // namespace owl::async
