@@ -40,10 +40,20 @@ class Decoder {
   [[nodiscard]] virtual std::expected<Pixels, Error> read(Rect region,
                                                           Size out) = 0;
 
+  /** The most bytes of pixel buffers one read() held at once: what a huge
+   * picture costs (libraries' own small buffers aside). */
+  [[nodiscard]] std::size_t peakBytes() const { return peak_; }
+
  protected:
   Decoder() = default;
+  /** Notes that a read holds bytes of buffers now. */
+  void noteBytes(std::size_t bytes) { peak_ = bytes > peak_ ? bytes : peak_; }
+
   Size size_;
   Orientation orientation_ = Orientation::kNormal;
+
+ private:
+  std::size_t peak_ = 0;
 };
 
 /** A decoder for file, the format known by its first bytes. */

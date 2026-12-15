@@ -23,14 +23,28 @@ file(STRINGS "${owl_image_root}/CMakeLists.txt" owl_image_project
 string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" owl_image_version
     "${owl_image_project}")
 
-# libjpeg-turbo, through CMake's FindJPEG (vcpkg's port fills it in).
+# Each format's library, with its SIMD: libjpeg-turbo (CMake's FindJPEG),
+# libpng, libwebp, libavif with dav1d, LibRaw (thread-safe) and libjxl, which
+# ships no CMake package: through pkg-config, static, with what its .pc files
+# list privately (highway, brotli, lcms2).
 find_package(JPEG REQUIRED)
+find_package(PNG REQUIRED)
+find_package(WebP CONFIG REQUIRED)
+find_package(libavif CONFIG REQUIRED)
+find_package(libraw CONFIG REQUIRED)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(OWL_JXL REQUIRED libjxl libjxl_threads)
 
 add_library(owl-image STATIC
     orientation.cpp
     scale.cpp
     open.cpp
-    jpeg.cpp)
+    jpeg.cpp
+    png.cpp
+    webp.cpp
+    avif.cpp
+    jxl.cpp
+    raw.cpp)
 add_library(owl::image ALIAS owl-image)
 set_target_properties(owl-image PROPERTIES
     EXPORT_NAME image
@@ -40,7 +54,14 @@ set_target_properties(owl-image PROPERTIES
 target_compile_features(owl-image PUBLIC cxx_std_23)
 target_include_directories(owl-image PUBLIC
     $<BUILD_INTERFACE:${owl_image_root}/include>)
-target_link_libraries(owl-image PRIVATE JPEG::JPEG)
+target_link_libraries(owl-image PRIVATE
+    JPEG::JPEG PNG::PNG WebP::webp WebP::webpdemux avif libraw::raw_r
+    ${OWL_JXL_STATIC_LIBRARIES})
+target_include_directories(owl-image PRIVATE ${OWL_JXL_STATIC_INCLUDE_DIRS})
+target_compile_options(owl-image PRIVATE ${OWL_JXL_STATIC_CFLAGS_OTHER})
+# PUBLIC: owl-image is static, so libjxl's -l flags reach the link of whoever
+# links it, and the folder they are in must too.
+target_link_directories(owl-image PUBLIC ${OWL_JXL_STATIC_LIBRARY_DIRS})
 
 # owl's compiled code goes at -O3, for speed (owl-stl's CLAUDE.md), in an
 # app's build too: decoding is where the viewer spends its time. The

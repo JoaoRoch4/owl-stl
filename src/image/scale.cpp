@@ -119,6 +119,13 @@ void RowScaler::push(const std::byte* row) {
   ++next_in_;
 }
 
+std::size_t RowScaler::bytes() const {
+  return out_.stride * static_cast<std::size_t>(std::max(out_.size.height, 0)) +
+         sums_.size() * sizeof(std::uint32_t) +
+         line_.size() * sizeof(std::uint16_t) +
+         (columns_.size() + rows_.size()) * sizeof(Tap);
+}
+
 Pixels downscale(const Pixels& pixels, Size size) {
   RowScaler scaler(pixels.size, size);
   for (int y = 0; y < pixels.size.height; ++y) scaler.push(pixels.row(y));

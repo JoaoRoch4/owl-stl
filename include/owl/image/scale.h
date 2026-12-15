@@ -28,6 +28,9 @@ class RowScaler {
   /** Whether every input row went in. */
   [[nodiscard]] bool done() const { return next_in_ >= in_.height; }
 
+  /** The bytes the scaler holds: its output and its sums. */
+  [[nodiscard]] std::size_t bytes() const;
+
   /** The output; complete once done(). */
   [[nodiscard]] Pixels take() { return std::move(out_); }
 
