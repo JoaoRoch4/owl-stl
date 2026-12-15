@@ -48,6 +48,8 @@ option(OWL_QT
     "owl::qt-core: the Qt part that compiles (src/external/qt), needs Qt 6" OFF)
 option(OWL_VKL
     "owl::vk and owl::gl: Upper-Level-Vulkan's vkl and vkg (src/external/vkl)" OFF)
+option(OWL_IMAGE
+    "owl::image: picture decoders on libjpeg-turbo and friends (src/image)" OFF)
 
 # owl_speed(<target>): the library's own compiled code at -O3, for speed
 # only, size no concern (the user, 2026-12-12: "liga a otimizaçao maxima 03
@@ -97,6 +99,13 @@ endif()
 # src/external/vkl from source, like src/external/qt).
 if(OWL_VKL)
     add_subdirectory(src/external/vkl)
+endif()
+
+# owl::image (the user, 2026-12-15: "o código que depende de lib png, lib
+# jpeg ... você deixa na STL"): the decoders, built from source by the app
+# like src/external/qt, with the app's libraries; never installed.
+if(OWL_IMAGE)
+    add_subdirectory(src/image)
 endif()
 
 if(OWL_TERM)
