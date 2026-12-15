@@ -39,6 +39,7 @@ add_library(owl-image STATIC
     orientation.cpp
     scale.cpp
     open.cpp
+    animation.cpp
     jpeg.cpp
     png.cpp
     webp.cpp

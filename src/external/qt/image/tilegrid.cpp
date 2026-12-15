@@ -101,7 +101,13 @@ QList<TileKey> TileGrid::tilesIn(int level, const QRectF& area) const {
 QList<TileKey> TileGrid::wanted(const QRectF& visible, double zoom,
                                 QPointF direction, double ahead,
                                 double behind) const {
-  const int level = levelFor(zoom);
+  return wantedAt(levelFor(zoom), visible, direction, ahead, behind);
+}
+
+QList<TileKey> TileGrid::wantedAt(int level, const QRectF& visible,
+                                  QPointF direction, double ahead,
+                                  double behind) const {
+  level = std::clamp(level, 0, coarsest());
   QList<TileKey> keys = tilesIn(level, visible);
   QSet<TileKey> seen(keys.begin(), keys.end());
   // Whatever an area adds, past what is already wanted.

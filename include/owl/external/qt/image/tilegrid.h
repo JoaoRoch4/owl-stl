@@ -86,6 +86,10 @@ class TileGrid {
   QList<TileKey> wanted(const QRectF& visible, double zoom, QPointF direction,
                         double ahead = 2, double behind = 1) const;
 
+  /** As wanted(), at a level chosen by the caller (a decoder's cap). */
+  QList<TileKey> wantedAt(int level, const QRectF& visible, QPointF direction,
+                          double ahead = 2, double behind = 1) const;
+
  private:
   QSize image_size_;
   int level_count_ = 1;
