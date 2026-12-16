@@ -4,18 +4,29 @@
 // browsers do: its transparent color lets the canvas show, and its disposal
 // says what becomes of its rectangle before the next frame (left, cleared,
 // or put back as it was).
+//
+// The file is read as it plays, one row of one frame at a time: in memory
+// are the canvas, what a "previous" disposal puts back, and a row, never
+// every frame (DGifSlurp keeps all of them; a GIF of hundreds of frames
+// would fill a phone). A GIF cut short, a download that stopped, plays the
+// frames that came whole, and its first frame shows the rows that came.
 #include <gif_lib.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <expected>
+#include <limits>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "formats.h"
 #include "owl/image/animation.h"
@@ -58,24 +69,6 @@ Error failure(int code) {
           std::string("giflib: ") + (words != nullptr ? words : "error")};
 }
 
-// The whole file read into memory by giflib: every frame's indexes, each
-// frame's extensions, the color maps. Never the RGBA pixels.
-std::expected<GifHandle, Error> slurp(std::span<const std::byte> file) {
-  Reader reader{file};
-  int error = 0;
-  GifHandle gif(DGifOpen(&reader, readBytes, &error));
-  if (!gif) return std::unexpected(failure(error));
-  if (DGifSlurp(gif.get()) != GIF_OK) {
-    return std::unexpected(failure(gif->Error));
-  }
-  // The reader is gone with this function: nothing reads after the slurp.
-  gif->UserData = nullptr;
-  if (gif->ImageCount < 1 || gif->SWidth <= 0 || gif->SHeight <= 0) {
-    return std::unexpected(Error{ErrorKind::kCorrupt, "giflib: no frame"});
-  }
-  return gif;
-}
-
 Pixels copyOf(const Pixels& pixels) {
   Pixels copy = Pixels::make(pixels.size);
   for (int y = 0; y < pixels.size.height; ++y) {
@@ -84,41 +77,17 @@ Pixels copyOf(const Pixels& pixels) {
   return copy;
 }
 
-// How many times a GIF plays: its NETSCAPE2.0 block's count, 0 forever;
-// once without the block.
-int loopsOf(const GifFileType& gif) {
-  const auto search = [](const ExtensionBlock* blocks, int count) -> int {
-    for (int i = 0; i + 1 < count; ++i) {
-      const ExtensionBlock& app = blocks[i];
-      const ExtensionBlock& data = blocks[i + 1];
-      if (app.Function != APPLICATION_EXT_FUNC_CODE || app.ByteCount != 11 ||
-          std::memcmp(app.Bytes, "NETSCAPE2.0", 11) != 0) {
-        continue;
-      }
-      if (data.ByteCount >= 3 && data.Bytes[0] == 1) {
-        return data.Bytes[1] | data.Bytes[2] << 8;
-      }
-    }
-    return -1;
-  };
-  int loops = search(gif.ExtensionBlocks, gif.ExtensionBlockCount);
-  if (loops < 0) {
-    const SavedImage& first = gif.SavedImages[0];
-    loops = search(first.ExtensionBlocks, first.ExtensionBlockCount);
-  }
-  return loops < 0 ? 1 : loops;
-}
-
-// The canvas the frames are painted on, one after the other.
+// The canvas the frames are painted on, one after the other, a row at a time.
 class Composer {
  public:
-  explicit Composer(const GifFileType& gif)
-      : gif_(gif), canvas_(Pixels::make({gif.SWidth, gif.SHeight})) {
-    reset();
-  }
+  explicit Composer(Size screen) : canvas_(Pixels::make(screen)) { reset(); }
 
   [[nodiscard]] const Pixels& canvas() const { return canvas_; }
-  [[nodiscard]] Size size() const { return canvas_.size; }
+  /** What it holds: the canvas, and the one a "previous" frame puts back. */
+  [[nodiscard]] std::size_t bytes() const {
+    return canvas_.stride * static_cast<std::size_t>(canvas_.size.height) +
+           saved_.stride * static_cast<std::size_t>(saved_.size.height);
+  }
 
   // Back to an empty canvas, before the first frame.
   void reset() {
@@ -129,48 +98,33 @@ class Composer {
     saved_ = {};
   }
 
-  // Paints frame index over what the earlier ones left; how long it shows.
-  std::chrono::milliseconds draw(int index) {
+  // A frame starts at rect: what the one before asked for its own rectangle
+  // is done first.
+  void begin(Rect rect, int disposal) {
     dispose();
-    GraphicsControlBlock control{};
-    control.DisposalMode = DISPOSAL_UNSPECIFIED;
-    control.TransparentColor = NO_TRANSPARENT_COLOR;
-    // No control block: shown at once, all of it opaque, left as it is.
-    static_cast<void>(DGifSavedExtensionToGCB(
-        const_cast<GifFileType*>(&gif_), index, &control));
-    const SavedImage& image = gif_.SavedImages[index];
-    const GifImageDesc& desc = image.ImageDesc;
-    rect_ = {desc.Left, desc.Top, desc.Width, desc.Height};
-    disposal_ = control.DisposalMode;
+    rect_ = rect;
+    disposal_ = disposal;
     // Put back as it was: the canvas before this frame.
     if (disposal_ == DISPOSE_PREVIOUS) saved_ = copyOf(canvas_);
-    const ColorMapObject* colors =
-        desc.ColorMap != nullptr ? desc.ColorMap : gif_.SColorMap;
-    const Rect inside = clip(rect_, canvas_.size);
-    if (colors != nullptr && image.RasterBits != nullptr && !inside.empty()) {
-      for (int y = inside.y; y < inside.y + inside.height; ++y) {
-        const GifByteType* indexes =
-            image.RasterBits +
-            static_cast<std::size_t>(y - desc.Top) *
-                static_cast<std::size_t>(desc.Width) +
-            static_cast<std::size_t>(inside.x - desc.Left);
-        std::byte* out =
-            canvas_.row(y) + static_cast<std::size_t>(inside.x) * 4;
-        for (int x = 0; x < inside.width; ++x, out += 4) {
-          const int color = indexes[x];
-          if (color == control.TransparentColor ||
-              color >= colors->ColorCount) {
-            continue;
-          }
-          const GifColorType& rgb = colors->Colors[color];
-          out[0] = static_cast<std::byte>(rgb.Red);
-          out[1] = static_cast<std::byte>(rgb.Green);
-          out[2] = static_cast<std::byte>(rgb.Blue);
-          out[3] = std::byte{255};
-        }
-      }
+  }
+
+  // Row y of the frame (counted from its top), its color indexes.
+  void paintRow(int y, std::span<const GifByteType> indexes,
+                const ColorMapObject* colors, int transparent) {
+    const int top = rect_.y + y;
+    if (colors == nullptr || top < 0 || top >= canvas_.size.height) return;
+    const int from = std::max(rect_.x, 0);
+    const int to = std::min(rect_.x + rect_.width, canvas_.size.width);
+    std::byte* out = canvas_.row(top) + static_cast<std::size_t>(from) * 4;
+    for (int x = from; x < to; ++x, out += 4) {
+      const int color = indexes[static_cast<std::size_t>(x - rect_.x)];
+      if (color == transparent || color >= colors->ColorCount) continue;
+      const GifColorType& rgb = colors->Colors[color];
+      out[0] = static_cast<std::byte>(rgb.Red);
+      out[1] = static_cast<std::byte>(rgb.Green);
+      out[2] = static_cast<std::byte>(rgb.Blue);
+      out[3] = std::byte{255};
     }
-    return std::chrono::milliseconds(control.DelayTime * 10);
   }
 
  private:
@@ -189,12 +143,179 @@ class Composer {
     }
   }
 
-  const GifFileType& gif_;
   Pixels canvas_;
   int disposal_ = DISPOSAL_UNSPECIFIED;
   Rect rect_;
   Pixels saved_;
 };
+
+// The rows of a frame in the order the file has them: top to bottom, or the
+// four passes of an interlaced one (every 8th row from 0, every 8th from 4,
+// every 4th from 2, every 2nd from 1).
+struct Pass {
+  int first;
+  int step;
+};
+constexpr std::array<Pass, 4> kInterlaced{{{0, 8}, {4, 8}, {2, 4}, {1, 2}}};
+constexpr std::array<Pass, 1> kStraight{{{0, 1}}};
+
+// A GIF read from its start, frame after frame, as it plays.
+class GifStream {
+ public:
+  static std::expected<GifStream, Error> open(std::span<const std::byte> file) {
+    auto reader = std::make_unique<Reader>(Reader{file});
+    int error = 0;
+    GifHandle gif(DGifOpen(reader.get(), readBytes, &error));
+    if (!gif) return std::unexpected(failure(error));
+    if (gif->SWidth <= 0 || gif->SHeight <= 0) {
+      return std::unexpected(
+          Error{ErrorKind::kCorrupt, "giflib: empty screen"});
+    }
+    return GifStream(std::move(reader), std::move(gif));
+  }
+
+  [[nodiscard]] Size screen() const { return {gif_->SWidth, gif_->SHeight}; }
+  /** The row a frame is read into: all this stream holds of the pixels. */
+  [[nodiscard]] std::size_t bytes() const { return row_.capacity(); }
+
+  // Paints the next frame on composer and gives how long it shows, or
+  // nothing at the end of the file (or where it was cut). A frame cut in the
+  // middle is painted as far as it came, and is the last.
+  std::optional<std::chrono::milliseconds> paint(Composer& composer) {
+    if (ended_) return std::nullopt;
+    GraphicsControlBlock control{};
+    control.DisposalMode = DISPOSAL_UNSPECIFIED;
+    control.TransparentColor = NO_TRANSPARENT_COLOR;
+    for (;;) {
+      GifRecordType type = UNDEFINED_RECORD_TYPE;
+      if (DGifGetRecordType(gif_.get(), &type) == GIF_ERROR) return end();
+      if (type == EXTENSION_RECORD_TYPE) {
+        if (!readExtension(control)) return end();
+        continue;
+      }
+      // The trailer, or a record no GIF has.
+      if (type != IMAGE_DESC_RECORD_TYPE) return end();
+      if (DGifGetImageHeader(gif_.get()) == GIF_ERROR) return end();
+      const std::chrono::milliseconds shown(control.DelayTime * 10);
+      if (!readFrame(composer, control)) ended_ = true;
+      return shown;
+    }
+  }
+
+ private:
+  GifStream(std::unique_ptr<Reader> reader, GifHandle gif)
+      : reader_(std::move(reader)), gif_(std::move(gif)) {}
+
+  std::nullopt_t end() {
+    ended_ = true;
+    return std::nullopt;
+  }
+
+  // An extension's blocks, kept when they are a frame's graphics control.
+  bool readExtension(GraphicsControlBlock& control) {
+    int code = 0;
+    GifByteType* block = nullptr;
+    if (DGifGetExtension(gif_.get(), &code, &block) == GIF_ERROR) return false;
+    if (code == GRAPHICS_EXT_FUNC_CODE && block != nullptr && block[0] >= 4) {
+      static_cast<void>(DGifExtensionToGCB(block[0], block + 1, &control));
+    }
+    while (block != nullptr) {
+      if (DGifGetExtensionNext(gif_.get(), &block) == GIF_ERROR) return false;
+    }
+    return true;
+  }
+
+  // The frame whose header was just read, painted row by row; false when the
+  // file broke off inside it.
+  bool readFrame(Composer& composer, const GraphicsControlBlock& control) {
+    const GifImageDesc& desc = gif_->Image;
+    composer.begin({desc.Left, desc.Top, desc.Width, desc.Height},
+                   control.DisposalMode);
+    if (desc.Width <= 0 || desc.Height <= 0) return skipData();
+    const ColorMapObject* colors =
+        desc.ColorMap != nullptr ? desc.ColorMap : gif_->SColorMap;
+    row_.resize(static_cast<std::size_t>(desc.Width));
+    const std::span<const Pass> passes =
+        desc.Interlace ? std::span<const Pass>(kInterlaced)
+                       : std::span<const Pass>(kStraight);
+    for (const Pass& pass : passes) {
+      for (int y = pass.first; y < desc.Height; y += pass.step) {
+        if (DGifGetLine(gif_.get(), row_.data(), desc.Width) == GIF_ERROR) {
+          return false;
+        }
+        composer.paintRow(y, row_, colors, control.TransparentColor);
+      }
+    }
+    return true;
+  }
+
+  // An empty frame's compressed data, read past.
+  bool skipData() {
+    int size = 0;
+    GifByteType* block = nullptr;
+    if (DGifGetCode(gif_.get(), &size, &block) == GIF_ERROR) return false;
+    while (block != nullptr) {
+      if (DGifGetCodeNext(gif_.get(), &block) == GIF_ERROR) return false;
+    }
+    return true;
+  }
+
+  std::unique_ptr<Reader> reader_;  // What giflib reads: outlives gif_.
+  GifHandle gif_;
+  std::vector<GifByteType> row_;
+  bool ended_ = false;
+};
+
+// What a GIF's blocks tell without decoding: how many frames came whole
+// (counted up to enough) and how many times it plays (its NETSCAPE2.0
+// block's count, 0 forever; once without the block).
+struct Survey {
+  int frames = 0;
+  int loops = 1;
+};
+
+Survey survey(std::span<const std::byte> file, int enough) {
+  const auto byte = [&file](std::size_t at) -> int {
+    return at < file.size() ? std::to_integer<int>(file[at]) : -1;
+  };
+  // A color table of 2^(n+1) colors of three bytes, when its flag is on.
+  const auto table = [](int flags) -> std::size_t {
+    return (flags & 0x80) != 0 ? std::size_t{3} << ((flags & 7) + 1) : 0;
+  };
+  // A run of sub-blocks, each its length and then its bytes, to the 0 one;
+  // past the file's end when it was cut inside them.
+  const auto skipBlocks = [&byte](std::size_t at) -> std::size_t {
+    for (int length = byte(at); length > 0; length = byte(at)) {
+      at += static_cast<std::size_t>(length) + 1;
+    }
+    return at + 1;
+  };
+  const auto isLoop = [&file, &byte](std::size_t at) {
+    return byte(at + 1) == APPLICATION_EXT_FUNC_CODE && byte(at + 2) == 11 &&
+           at + 14 <= file.size() &&
+           std::memcmp(file.data() + at + 3, "NETSCAPE2.0", 11) == 0 &&
+           byte(at + 14) >= 3 && byte(at + 15) == 1;
+  };
+  Survey found;
+  // The header (6), the screen descriptor (7) and the global color table.
+  std::size_t at = 13 + table(byte(10));
+  while (at < file.size() && found.frames < enough) {
+    const int kind = byte(at);
+    if (kind == 0x2C) {  // An image: its descriptor, colors, LZW and data.
+      at = skipBlocks(at + 10 + table(byte(at + 9)) + 1);
+      if (at > file.size()) break;  // Cut inside it: not whole.
+      ++found.frames;
+    } else if (kind == 0x21) {  // An extension: its label, then its data.
+      if (isLoop(at) && byte(at + 17) >= 0) {
+        found.loops = byte(at + 16) | byte(at + 17) << 8;
+      }
+      at = skipBlocks(at + 2);
+    } else {
+      break;  // The trailer (0x3B), or a broken file.
+    }
+  }
+  return found;
+}
 
 class GifDecoder final : public Decoder {
  public:
@@ -208,12 +329,14 @@ class GifDecoder final : public Decoder {
   std::expected<Pixels, Error> read(Rect region, Size out) override {
     const Rect cut = clip(region, size_);
     if (cut.empty() || out.empty()) return std::unexpected(emptyRead());
-    auto gif = slurp(file_);
-    if (!gif) return std::unexpected(gif.error());
-    Composer composer(**gif);
-    static_cast<void>(composer.draw(0));  // The first frame: no delay asked.
-    noteBytes(composer.canvas().stride *
-              static_cast<std::size_t>(size_.height));
+    auto stream = GifStream::open(file_);
+    if (!stream) return std::unexpected(stream.error());
+    Composer composer(stream->screen());
+    // The first frame: its delay doesn't matter here.
+    if (!stream->paint(composer)) {
+      return std::unexpected(Error{ErrorKind::kCorrupt, "giflib: no frame"});
+    }
+    noteBytes(composer.bytes() + stream->bytes());
     return cutOut(composer.canvas(), cut, out);
   }
 
@@ -223,61 +346,53 @@ class GifDecoder final : public Decoder {
 
 class GifAnimation final : public Animation {
  public:
-  explicit GifAnimation(GifHandle gif)
-      : gif_(std::move(gif)), composer_(*gif_) {
-    size_ = composer_.size();
-    frames_ = gif_->ImageCount;
-    loops_ = loopsOf(*gif_);
+  GifAnimation(std::span<const std::byte> file, GifStream stream,
+               Survey found)
+      : file_(file),
+        stream_(std::move(stream)),
+        composer_(stream_.screen()) {
+    size_ = stream_.screen();
+    frames_ = found.frames;
+    loops_ = found.loops;
   }
 
   std::expected<Frame, Error> next() override {
-    if (index_ == 0) composer_.reset();
-    const std::chrono::milliseconds delay = composer_.draw(index_);
+    if (index_ == 0 && played_) {
+      if (auto again = restart(); !again) return std::unexpected(again.error());
+    }
+    std::optional<std::chrono::milliseconds> shown = stream_.paint(composer_);
+    if (!shown) {
+      // Fewer frames than the blocks promised (one broke): from the start.
+      if (auto again = restart(); !again) return std::unexpected(again.error());
+      shown = stream_.paint(composer_);
+      if (!shown) {
+        return std::unexpected(Error{ErrorKind::kCorrupt, "giflib: no frame"});
+      }
+      index_ = 0;
+    }
+    played_ = true;
     index_ = (index_ + 1) % frames_;
-    return Frame{copyOf(composer_.canvas()), shownFor(delay)};
+    return Frame{copyOf(composer_.canvas()), shownFor(*shown)};
   }
 
   void rewind() override { index_ = 0; }
 
  private:
-  GifHandle gif_;
+  // The file read again from its first frame, on an empty canvas.
+  std::expected<void, Error> restart() {
+    auto stream = GifStream::open(file_);
+    if (!stream) return std::unexpected(stream.error());
+    stream_ = std::move(*stream);
+    composer_.reset();
+    return {};
+  }
+
+  std::span<const std::byte> file_;
+  GifStream stream_;
   Composer composer_;
   int index_ = 0;
+  bool played_ = false;
 };
-
-// A GIF's blocks, without decoding: the number of frames, counted up to
-// enough (two tells an animation).
-int countFrames(std::span<const std::byte> file, int enough) {
-  const auto byte = [&file](std::size_t at) -> int {
-    return at < file.size() ? std::to_integer<int>(file[at]) : -1;
-  };
-  // A color table of 2^(n+1) colors of three bytes, when its flag is on.
-  const auto table = [](int flags) -> std::size_t {
-    return (flags & 0x80) != 0 ? std::size_t{3} << ((flags & 7) + 1) : 0;
-  };
-  // A run of sub-blocks, each its length and then its bytes, to the 0 one.
-  const auto skipBlocks = [&byte](std::size_t at) -> std::size_t {
-    for (int length = byte(at); length > 0; length = byte(at)) {
-      at += static_cast<std::size_t>(length) + 1;
-    }
-    return at + 1;
-  };
-  // The header (6), the screen descriptor (7) and the global color table.
-  std::size_t at = 13 + table(byte(10));
-  int frames = 0;
-  while (at < file.size() && frames < enough) {
-    const int kind = byte(at);
-    if (kind == 0x2C) {  // An image: its descriptor, colors, LZW and data.
-      ++frames;
-      at = skipBlocks(at + 10 + table(byte(at + 9)) + 1);
-    } else if (kind == 0x21) {  // An extension: its label, then its data.
-      at = skipBlocks(at + 2);
-    } else {
-      break;  // The trailer (0x3B), or a broken file.
-    }
-  }
-  return frames;
-}
 
 }  // namespace
 
@@ -302,14 +417,18 @@ std::expected<std::unique_ptr<Decoder>, Error> openGif(
 }
 
 bool gifAnimated(std::span<const std::byte> file) {
-  return countFrames(file, 2) > 1;
+  return survey(file, 2).frames > 1;
 }
 
 std::expected<std::unique_ptr<Animation>, Error> openGifAnimation(
     std::span<const std::byte> file) {
-  auto gif = slurp(file);
-  if (!gif) return std::unexpected(gif.error());
-  return std::make_unique<GifAnimation>(std::move(*gif));
+  const Survey found = survey(file, std::numeric_limits<int>::max());
+  if (found.frames < 2) {
+    return std::unexpected(Error{ErrorKind::kUnsupported, "not an animation"});
+  }
+  auto stream = GifStream::open(file);
+  if (!stream) return std::unexpected(stream.error());
+  return std::make_unique<GifAnimation>(file, std::move(*stream), found);
 }
 
 }  // namespace owl::image
