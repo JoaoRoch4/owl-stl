@@ -24,9 +24,10 @@ file(STRINGS "${owl_qt_root}/CMakeLists.txt" owl_qt_project
 string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" owl_qt_version
     "${owl_qt_project}")
 
-# The app has usually found its Qt already; this folder only needs Core.
-if(NOT TARGET Qt6::Core)
-    find_package(Qt6 6.8 REQUIRED COMPONENTS Core)
+# The app has usually found its Qt already; owl::qt-core needs Core, and
+# owl::qt-image Gui.
+if(NOT TARGET Qt6::Core OR NOT TARGET Qt6::Gui)
+    find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui)
 endif()
 
 add_library(owl-qt-core STATIC core/naturalorder.cpp)
@@ -41,12 +42,33 @@ target_include_directories(owl-qt-core PUBLIC
     $<BUILD_INTERFACE:${owl_qt_root}/include>)
 target_link_libraries(owl-qt-core PUBLIC Qt6::Core)
 
+# owl::qt-image: the image viewer drawn in GPU texture tiles (the user,
+# 2026-12-15: "Vai pelo visualizador próprio de ponta a ponta usando a gpu",
+# "coloca ele na STL e só chama pelo código do app"). Headers in
+# include/owl/external/qt/image/, namespace owl::external::qt::image.
+# The headers with Q_OBJECT are listed too, for AUTOMOC to see them.
+add_library(owl-qt-image STATIC
+    image/tilegrid.cpp
+    image/tiledecoder.cpp
+    ${owl_qt_root}/include/owl/external/qt/image/tiledecoder.h)
+add_library(owl::qt-image ALIAS owl-qt-image)
+set_target_properties(owl-qt-image PROPERTIES
+    EXPORT_NAME qt-image
+    AUTOMOC ON
+    OWL_VERSION "${owl_qt_version}")
+target_compile_features(owl-qt-image PUBLIC cxx_std_23)
+target_include_directories(owl-qt-image PUBLIC
+    $<BUILD_INTERFACE:${owl_qt_root}/include>)
+target_link_libraries(owl-qt-image PUBLIC Qt6::Core Qt6::Gui)
+
 # Inside owl-stl's own build: -O3 like the rest of the library, and its
 # warnings. An app's build keeps its own flags.
-if(COMMAND owl_speed)
-    owl_speed(owl-qt-core)
-endif()
-if(owl_qt_root STREQUAL CMAKE_SOURCE_DIR)
-    target_compile_options(owl-qt-core PRIVATE
-        "$<$<CXX_COMPILER_ID:Clang,AppleClang,GNU>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wsign-conversion;-Wold-style-cast>")
-endif()
+foreach(owl_qt_target IN ITEMS owl-qt-core owl-qt-image)
+    if(COMMAND owl_speed)
+        owl_speed(${owl_qt_target})
+    endif()
+    if(owl_qt_root STREQUAL CMAKE_SOURCE_DIR)
+        target_compile_options(${owl_qt_target} PRIVATE
+            "$<$<CXX_COMPILER_ID:Clang,AppleClang,GNU>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wsign-conversion;-Wold-style-cast>")
+    endif()
+endforeach()

@@ -20,7 +20,7 @@ O `owl-stl` é a biblioteca C++23 própria do usuário para o OwlView, o maestro
 
 **Ferramentas de medição** (`tools/profiling/`, desde 2026-12-14; o usuário: "Guarda no owlstl"): o `bursts.py` acha, no `perf script` de um thread, os trechos em que ele ficou ocupado sem pausa (os engasgos), e o `dapsample.py` com o `dapreport.py` gravam pelo `lldb-dap` as pilhas, com arquivo e linha, de um programa em Debug; Python 3 sem dependências, para qualquer programa (o OwlView, o maestro). Como usar: `tools/profiling/README.md`.
 
-O comentário do `CMakeLists.txt` cita um `HJni`: ele não existe ainda (2026-12-12).
+**Não é só C++** (o usuário, 2026-12-15: "A STL também pode incluir Kotlin, se necessário", "Python e JNI também"; 2026-12-16: "Pode adicionar TypeScript na stl também"): um pedaço da stl pode trazer o Kotlin (ou o Java) de que precisa no Android, a ponte JNI dele, ferramentas em Python e código TypeScript (como o protocolo do servidor do OwlView, que roda num `QJSEngine`; checado pelo `tsc` estrito, com o `.mjs` gerado commitado como lá), sempre sem Qt fora de `src/external/qt/`. O primeiro caso é o HEIC do `owl::image`, pelo decodificador do próprio Android (o `HeifDecoder` do OwlView). **Uma biblioteca JNI própria virá depois** ("no futuro a gente vai fazer a nossa própria biblioteca de JNI"): o `HJni` que o comentário do `CMakeLists.txt` cita, que ainda não existe; até lá, uma ponte JNI usa o `JNIEnv` direto, com dono RAII para as referências locais e globais.
 
 ## Build
 
