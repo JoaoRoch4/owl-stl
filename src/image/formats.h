@@ -85,6 +85,13 @@ openWebpAnimation(std::span<const std::byte> file);
 [[nodiscard]] std::expected<std::unique_ptr<Animation>, Error>
 openAvifAnimation(std::span<const std::byte> file);
 
+/** Whether file is an SVG: its root, past a BOM, the XML declaration,
+ * comments and a DOCTYPE, is `<svg`. */
+[[nodiscard]] bool isSvg(std::span<const std::byte> file);
+/** An SVG decoder on lunasvg, a region drawn at the size asked. */
+[[nodiscard]] std::expected<std::unique_ptr<Decoder>, Error> openSvg(
+    std::span<const std::byte> file);
+
 /** Whether file may be a camera's RAW (TIFF-based, ORF, RW2, RAF, CR3). */
 [[nodiscard]] bool maybeRaw(std::span<const std::byte> file);
 /** A RAW decoder on LibRaw. */

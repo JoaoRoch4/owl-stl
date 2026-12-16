@@ -27,7 +27,7 @@ struct Format {
 constexpr Format kFormats[] = {
     {isJpeg, openJpeg}, {isPng, openPng}, {isWebp, openWebp},
     {isAvif, openAvif}, {isJxl, openJxl}, {isGif, openGif},
-    {maybeRaw, openRaw},
+    {isSvg, openSvg},   {maybeRaw, openRaw},
 };
 
 }  // namespace
