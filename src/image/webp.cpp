@@ -7,16 +7,20 @@
 
 #include <algorithm>
 #include <bit>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <expected>
 #include <memory>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "chandle.h"
 #include "formats.h"
+#include "owl/image/animation.h"
 #include "owl/image/decoder.h"
 #include "owl/image/image.h"
 #include "owl/image/orientation.h"
@@ -149,7 +153,76 @@ class WebpDecoder final : public Decoder {
   std::span<const std::byte> file_;
 };
 
+using AnimDecoder = CHandle<WebPAnimDecoder, WebPAnimDecoderDelete>;
+
+// An animated WebP's frames, each one already composed by libwebp over the
+// ones before it, premultiplied (MODE_rgbA).
+class WebpAnimation final : public Animation {
+ public:
+  WebpAnimation(AnimDecoder decoder, const WebPAnimInfo& info)
+      : decoder_(std::move(decoder)) {
+    size_ = {static_cast<int>(info.canvas_width),
+             static_cast<int>(info.canvas_height)};
+    frames_ = static_cast<int>(info.frame_count);
+    loops_ = static_cast<int>(info.loop_count);
+  }
+
+  std::expected<Frame, Error> next() override {
+    if (WebPAnimDecoderHasMoreFrames(decoder_.get()) == 0) rewind();
+    std::uint8_t* canvas = nullptr;
+    int ends_at = 0;  // When this frame ends, in ms from the start.
+    if (WebPAnimDecoderGetNext(decoder_.get(), &canvas, &ends_at) == 0) {
+      return std::unexpected(
+          Error{ErrorKind::kCorrupt, "libwebp: a frame failed to decode"});
+    }
+    Pixels pixels = Pixels::make(size_);
+    // libwebp's canvas: rows packed, width × 4 bytes each, like ours.
+    std::memcpy(pixels.data.get(), canvas,
+                pixels.stride * static_cast<std::size_t>(size_.height));
+    const std::chrono::milliseconds delay(ends_at - started_at_);
+    started_at_ = ends_at;
+    return Frame{std::move(pixels), shownFor(delay)};
+  }
+
+  void rewind() override {
+    WebPAnimDecoderReset(decoder_.get());
+    started_at_ = 0;
+  }
+
+ private:
+  AnimDecoder decoder_;
+  int started_at_ = 0;
+};
+
 }  // namespace
+
+bool webpAnimated(std::span<const std::byte> file) {
+  const WebPData data{std::bit_cast<const std::uint8_t*>(file.data()),
+                      file.size()};
+  // The demuxer reads the chunks only: no pixel is decoded.
+  const Demuxer demux(WebPDemux(&data));
+  return demux && WebPDemuxGetI(demux.get(), WEBP_FF_FRAME_COUNT) > 1;
+}
+
+std::expected<std::unique_ptr<Animation>, Error> openWebpAnimation(
+    std::span<const std::byte> file) {
+  const WebPData data{std::bit_cast<const std::uint8_t*>(file.data()),
+                      file.size()};
+  WebPAnimDecoderOptions options{};
+  if (WebPAnimDecoderOptionsInit(&options) == 0) {
+    return std::unexpected(
+        Error{ErrorKind::kUnsupported, "libwebp: version mismatch"});
+  }
+  options.color_mode = MODE_rgbA;
+  options.use_threads = 1;
+  AnimDecoder decoder(WebPAnimDecoderNew(&data, &options));
+  WebPAnimInfo info{};
+  if (!decoder || WebPAnimDecoderGetInfo(decoder.get(), &info) == 0) {
+    return std::unexpected(
+        Error{ErrorKind::kCorrupt, "libwebp: not an animation"});
+  }
+  return std::make_unique<WebpAnimation>(std::move(decoder), info);
+}
 
 bool isWebp(std::span<const std::byte> file) {
   constexpr unsigned char kRiff[] = {'R', 'I', 'F', 'F'};

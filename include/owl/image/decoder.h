@@ -60,6 +60,13 @@ class Decoder {
 [[nodiscard]] std::expected<std::unique_ptr<Decoder>, Error> open(
     std::span<const std::byte> file);
 
+/**
+ * Whether file is an animated SVG (SMIL animation elements or CSS
+ * keyframes), told without drawing it. open() draws such a file still; a
+ * viewer plays it with a player of its own.
+ */
+[[nodiscard]] bool svgAnimated(std::span<const std::byte> file);
+
 }  // namespace owl::image
 
 #endif  // OWL_IMAGE_DECODER_H
