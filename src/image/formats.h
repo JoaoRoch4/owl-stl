@@ -10,6 +10,7 @@
 #include <span>
 #include <string_view>
 
+#include "owl/image/animation.h"
 #include "owl/image/decoder.h"
 #include "owl/image/image.h"
 
@@ -60,6 +61,29 @@ void premultiply(std::byte* pixels, int width);
 /** A JPEG XL decoder on libjxl. */
 [[nodiscard]] std::expected<std::unique_ptr<Decoder>, Error> openJxl(
     std::span<const std::byte> file);
+
+/** Whether file starts like a GIF (87a or 89a). */
+[[nodiscard]] bool isGif(std::span<const std::byte> file);
+/** A GIF's first frame on giflib (an animated one included). */
+[[nodiscard]] std::expected<std::unique_ptr<Decoder>, Error> openGif(
+    std::span<const std::byte> file);
+/** Whether a GIF has more than one frame, by its blocks alone. */
+[[nodiscard]] bool gifAnimated(std::span<const std::byte> file);
+/** A GIF's frames, composed one over the other as browsers do. */
+[[nodiscard]] std::expected<std::unique_ptr<Animation>, Error>
+openGifAnimation(std::span<const std::byte> file);
+
+/** Whether a WebP has more than one frame, by its chunks alone. */
+[[nodiscard]] bool webpAnimated(std::span<const std::byte> file);
+/** An animated WebP's frames, on libwebp's WebPAnimDecoder. */
+[[nodiscard]] std::expected<std::unique_ptr<Animation>, Error>
+openWebpAnimation(std::span<const std::byte> file);
+
+/** Whether an AVIF is a sequence of more than one image (parsed only). */
+[[nodiscard]] bool avifAnimated(std::span<const std::byte> file);
+/** An AVIF sequence's images, on libavif. */
+[[nodiscard]] std::expected<std::unique_ptr<Animation>, Error>
+openAvifAnimation(std::span<const std::byte> file);
 
 /** Whether file may be a camera's RAW (TIFF-based, ORF, RW2, RAF, CR3). */
 [[nodiscard]] bool maybeRaw(std::span<const std::byte> file);

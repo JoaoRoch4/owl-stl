@@ -24,11 +24,13 @@ string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" owl_image_version
     "${owl_image_project}")
 
 # Each format's library, with its SIMD: libjpeg-turbo (CMake's FindJPEG),
-# libpng, libwebp, libavif with dav1d, LibRaw (thread-safe) and libjxl, which
+# libpng, giflib (CMake's FindGIF), libwebp with its demuxer and animation
+# decoder, libavif with dav1d, LibRaw (thread-safe) and libjxl, which
 # ships no CMake package: through pkg-config, static, with what its .pc files
 # list privately (highway, brotli, lcms2).
 find_package(JPEG REQUIRED)
 find_package(PNG REQUIRED)
+find_package(GIF REQUIRED)
 find_package(WebP CONFIG REQUIRED)
 find_package(libavif CONFIG REQUIRED)
 find_package(libraw CONFIG REQUIRED)
@@ -42,6 +44,7 @@ add_library(owl-image STATIC
     animation.cpp
     jpeg.cpp
     png.cpp
+    gif.cpp
     webp.cpp
     avif.cpp
     jxl.cpp
@@ -56,7 +59,7 @@ target_compile_features(owl-image PUBLIC cxx_std_23)
 target_include_directories(owl-image PUBLIC
     $<BUILD_INTERFACE:${owl_image_root}/include>)
 target_link_libraries(owl-image PRIVATE
-    JPEG::JPEG PNG::PNG WebP::webp WebP::webpdemux avif libraw::raw_r
+    JPEG::JPEG PNG::PNG GIF::GIF WebP::webp WebP::webpdemux avif libraw::raw_r
     ${OWL_JXL_STATIC_LIBRARIES})
 target_include_directories(owl-image PRIVATE ${OWL_JXL_STATIC_INCLUDE_DIRS})
 target_compile_options(owl-image PRIVATE ${OWL_JXL_STATIC_CFLAGS_OTHER})
