@@ -1,0 +1,129 @@
+// SPDX-License-Identifier: BSD-3-Clause
+// owl::texture: a picture as a KTX2 file (UASTC + RDO + zstd, the whole mip
+// pyramid), and its levels transcoded for the GPU, ASTC 4x4 or RGBA8, by the
+// libktx (the user, 2026-12-18: "UASTC + zstd" on the disk, ASTC 4x4 on the
+// Adreno). No Qt: the app wraps it.
+#ifndef OWL_TEXTURE_TEXTURE_H
+#define OWL_TEXTURE_TEXTURE_H
+
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <span>
+#include <string>
+#include <vector>
+
+#include "owl/image/image.h"
+
+namespace owl::texture {
+
+/** What the GPU is sent. */
+enum class Gpu : std::uint8_t {
+  kAstc4x4, /**< 16 bytes a 4x4 block (GL_COMPRESSED_RGBA_ASTC_4x4). */
+  kRgba8,   /**< 4 bytes a pixel: for a GPU with no ASTC. */
+};
+
+/** One mip level, rows from the top (as a QImage's). */
+struct Level {
+  std::uint32_t width = 0;
+  std::uint32_t height = 0;
+  std::vector<std::byte> bytes;
+};
+
+/** How hard the encoder works: the defaults are the design's. */
+struct EncodeOptions {
+  int uastc_level = 1;      /**< UASTC's speed and quality, 0 (fast) to 4. */
+  float rdo_quality = 1.0F; /**< RDO's lambda: higher, smaller and blurrier. */
+  int zstd_level = 18;      /**< 1 to 22. */
+};
+
+/** Why a file could not be made or read. */
+enum class ErrorKind {
+  kEmpty,     /**< No pixels to encode. */
+  kNotKtx2,   /**< The bytes aren't a KTX2 file. */
+  kCorrupt,   /**< A KTX2 file, broken or cut short. */
+  kEncode,    /**< The encoder failed. */
+  kTranscode, /**< The transcoder failed. */
+  kPicture,   /**< Not KTX2, and owl::image couldn't read it either. */
+};
+
+/** An error, and the library's own words for it. */
+struct Error {
+  ErrorKind kind = ErrorKind::kCorrupt;
+  std::string message;
+};
+
+/** What can fail: a T, or the Error why not (the vkg's name for the same). */
+template <typename T>
+using Result = std::expected<T, Error>;
+
+class KtxImg;
+class KtxTex;
+/** A KTX2 file, or why it couldn't be made or read. */
+using KtxImgResult = Result<KtxImg>;
+/** Levels for the GPU, or why they couldn't be made. */
+using KtxTexResult = Result<KtxTex>;
+
+/**
+ * Levels ready for the GPU (KtxImg::transcode): levels()[0] is the largest
+ * sent, each next one half of it (rounded down, at least 1), down to 1x1.
+ */
+class KtxTex {
+ public:
+  KtxTex(Gpu format, std::vector<Level> levels);
+
+  [[nodiscard]] Gpu format() const { return format_; }
+  [[nodiscard]] std::span<const Level> levels() const { return levels_; }
+  /** The largest level's size. */
+  [[nodiscard]] std::uint32_t width() const;
+  [[nodiscard]] std::uint32_t height() const;
+  /** What the GPU holds: every level's bytes. */
+  [[nodiscard]] std::size_t byteCount() const;
+
+ private:
+  Gpu format_;
+  std::vector<Level> levels_;
+};
+
+/**
+ * A picture as a KTX2 file, the bytes of a thumbnail on the disk: the whole
+ * mip pyramid in UASTC with RDO, the levels compressed by zstd.
+ */
+class KtxImg {
+ public:
+  /**
+   * pixels (RGBA8, premultiplied, as owl::image gives them) encoded, each
+   * level made from the one before. Slow (the encoder): never on a thread
+   * that shows things.
+   */
+  [[nodiscard]] static KtxImgResult encode(
+      const owl::image::Pixels& pixels, EncodeOptions options = {});
+  /** Whether bytes start as a KTX2 file does (its 12-byte identifier). */
+  [[nodiscard]] static bool looksLike(std::span<const std::byte> bytes);
+  /** bytes taken as a KTX2 file: the header is read, no level is. */
+  [[nodiscard]] static KtxImgResult read(
+      std::vector<std::byte> bytes);
+
+  /** The base level's size, from the header. */
+  [[nodiscard]] owl::image::Size size() const { return size_; }
+  /** The file, to write to the disk. */
+  [[nodiscard]] std::span<const std::byte> bytes() const { return bytes_; }
+
+  /**
+   * The levels as format, from the smallest whose longer side is at least
+   * side (the base when side is larger, or 0) down to 1x1. A file cut short
+   * or broken is an error here.
+   */
+  [[nodiscard]] KtxTexResult transcode(
+      Gpu format, std::uint32_t side) const;
+
+ private:
+  KtxImg(std::vector<std::byte> bytes, owl::image::Size size);
+
+  std::vector<std::byte> bytes_;
+  owl::image::Size size_;
+};
+
+}  // namespace owl::texture
+
+#endif  // OWL_TEXTURE_TEXTURE_H
