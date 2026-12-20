@@ -69,3 +69,6 @@ Testing/
 # Emacs locks and autosaves
 .#*
 \#*#
+
+# Python's bytecode, left by tools/profiling/ when it runs.
+__pycache__/
