@@ -12,6 +12,7 @@
 #include <format>
 #include <span>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -40,6 +41,16 @@ std::unexpected<Error> failure(ErrorKind kind, std::string message) {
 std::unexpected<Error> failure(ErrorKind kind, std::string_view what,
                                KTX_error_code code) {
   return failure(kind, std::format("{}: {}", what, ktxErrorString(code)));
+}
+
+// The encoder's threads: the options' own, or half the cores, at least one.
+// The UASTC RDO is almost all of an encode (perf in the OwlView's X11 run,
+// 2026-12-20), and the basisu splits each level's blocks among the threads
+// (the user, 2026-12-20: "mais threads"). Half, so the rest of the app (the
+// lists, the decoders, the player) keeps the other half.
+ktx_uint32_t encoderThreads(int asked) {
+  if (asked > 0) return static_cast<ktx_uint32_t>(asked);
+  return std::max(1U, std::thread::hardware_concurrency() / 2);
 }
 
 // The libktx reads bytes as ktx_uint8_t: the same bytes, another type.
@@ -129,7 +140,7 @@ KtxImgResult KtxImg::encode(const owl::image::Pixels& pixels,
   ktxBasisParams params{};
   params.structSize = sizeof(params);
   params.uastc = KTX_TRUE;
-  params.threadCount = 1;
+  params.threadCount = encoderThreads(options.threads);
   params.uastcFlags = static_cast<ktx_pack_uastc_flags>(std::clamp(options.uastc_level, 0, 4));
   params.uastcRDO = KTX_TRUE;
   params.uastcRDOQualityScalar = options.rdo_quality;

@@ -35,6 +35,7 @@ struct EncodeOptions {
   int uastc_level = 1;      /**< UASTC's speed and quality, 0 (fast) to 4. */
   float rdo_quality = 1.0F; /**< RDO's lambda: higher, smaller and blurrier. */
   int zstd_level = 18;      /**< 1 to 22. */
+  int threads = 0;          /**< The encoder's threads; 0, half the cores. */
 };
 
 /** Why a file could not be made or read. */
