@@ -22,7 +22,7 @@ if(NOT TARGET owl::image OR NOT TARGET owl::gl)
         "src/image and src/external/vkl (OWL_GL) first")
 endif()
 
-add_library(owl-texture STATIC ktx.cpp decode.cpp)
+add_library(owl-texture STATIC ktx.cpp decode.cpp glcompression.cpp)
 add_library(owl::texture ALIAS owl-texture)
 set_target_properties(owl-texture PROPERTIES
     EXPORT_NAME texture

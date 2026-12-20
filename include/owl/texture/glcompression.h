@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // owl::GlCompression: the format the GPU is sent textures in, ASTC 4x4 where
 // the GL samples it, RGBA8 elsewhere (the user, 2026-12-20: "cria a classe
-// owl::GlCompression"). Header only: current() asks owl::gl (the vkg), so
-// only the code that includes this header needs the GL.
+// owl::GlCompression"). current() asks owl::gl (the vkg), in
+// src/texture/glcompression.cpp; the rest is constexpr here.
 #ifndef OWL_TEXTURE_GLCOMPRESSION_H
 #define OWL_TEXTURE_GLCOMPRESSION_H
 
@@ -24,11 +24,7 @@ class GlCompression {
    * GL_KHR_texture_compression_astc_ldr, otherwise RGBA8, as before
    * gl::init() (no GL at all, the offscreen tests). GL thread.
    */
-  [[nodiscard]] static GlCompression current() {
-    return GlCompression{gl::supports(gl::Format::astc_4x4)
-                             ? texture::Gpu::kAstc4x4
-                             : texture::Gpu::kRgba8};
-  }
+  [[nodiscard]] static GlCompression current();
 
   [[nodiscard]] constexpr texture::Gpu format() const { return format_; }
   /** Whether the GPU gets blocks, not pixels. */
