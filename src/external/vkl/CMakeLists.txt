@@ -32,7 +32,8 @@ option(OWL_GL "owl::gl: vkg, the GLES 3.2 runtime (libvkg.a), needs GLES3/gl32.h
 option(OWL_VKC "vkl's vkc: shader files and compilers on SPIRV-Tools (libvkc.a)" OFF)
 
 # The commit of Upper-Level-Vulkan these headers were written against.
-set(OWL_VKL_COMMIT ca63730635ca551c9116cdd852912d256b753055 CACHE STRING
+# f639ff8: vkg's ASTC 4x4 and mip levels (2026-12-20), for owl::texture.
+set(OWL_VKL_COMMIT f639ff8e57cd82dfe995bfcda93be32f6e7089b9 CACHE STRING
     "Upper-Level-Vulkan commit for owl::vk and owl::gl")
 
 include(FetchContent)
