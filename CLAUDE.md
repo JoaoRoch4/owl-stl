@@ -27,7 +27,7 @@ O `owl-stl` é a biblioteca C++23 própria do usuário para o OwlView, o maestro
 
 **O código compilado da stl vai em `-O3`, só velocidade** (o usuário, 2026-12-12: "liga a otimizaçao maxima 03 sem preservar espaço"): a `owl_speed(<alvo>)` do `CMakeLists.txt` põe `-O3 -fno-function-sections -fno-data-sections` no `owl::fileinfo` e no `libowl.a` em todo build menos o Debug, depois das opções de quem compila (o triplet do vcpkg, o tipo de build), e o último `-O` vence. Os headers (`owl::owl`, `owl::term`, os templates do `owl::serial`) compilam com as opções de quem os inclui.
 
-Não há presets nem CI neste repositório, e os testes moram em quem usa (abaixo). A única conferência daqui é o `src/term/headers.cpp` (com o `OWL_TERM`): compila cada header do `owl::term` sozinho, fixa os valores do maestro com `static_assert` e instancia o `TermLook` e o `Line`; ele também dá ao clangd as flags dos headers.
+Não há presets nem CI neste repositório, e os testes moram em quem usa (abaixo). A única conferência daqui é o `src/term/headers.cpp` (com o `OWL_TERM`): compila cada header do `owl::term` sozinho, fixa os valores do maestro com `static_assert` e instancia o `TermLook` e o `Line`; ele também dá ao clangd as flags dos headers. O `setup.py` (2026-12-19, o usuário: "Cria um setup.py por projeto") faz esse configure em `build/`, com o termcolor do vcpkg (`VCPKG_ROOT`, `~/.local/share/vcpkg` ou `~/vcpkg`), e liga o `compile_commands.json` na raiz; o `scripts/setupProjects.py` do `claude-termux-fedora` o chama junto com os dos outros projetos.
 
 ```sh
 cmake -S . -B build -G Ninja && cmake --install build --prefix <dir>   # só os headers (conferido 2026-12-12)
