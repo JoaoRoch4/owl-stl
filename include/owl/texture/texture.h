@@ -2,7 +2,9 @@
 // owl::texture: a picture as a KTX2 file (UASTC + RDO + zstd, the whole mip
 // pyramid), and its levels transcoded for the GPU, ASTC 4x4 or RGBA8, by the
 // libktx (the user, 2026-12-18: "UASTC + zstd" on the disk, ASTC 4x4 on the
-// Adreno). No Qt: the app wraps it.
+// Adreno). A file can also hold levels already in the GPU's format, ASTC 4x4
+// from an encoder on the GPU (the user, 2026-12-20: "usar as threads da gpu
+// com o opengl para o transcode"). No Qt: the app wraps it.
 #ifndef OWL_TEXTURE_TEXTURE_H
 #define OWL_TEXTURE_TEXTURE_H
 
@@ -87,8 +89,16 @@ class KtxTex {
 };
 
 /**
+ * pixels' mip pyramid down to 1x1: the pixels themselves first, then each
+ * level averaged down to half the one before (GL's sizes), as encode()
+ * makes it. For an encoder of the app's own (one on the GPU).
+ */
+[[nodiscard]] std::vector<owl::image::Pixels> pyramid(owl::image::Pixels pixels);
+
+/**
  * A picture as a KTX2 file, the bytes of a thumbnail on the disk: the whole
- * mip pyramid in UASTC with RDO, the levels compressed by zstd.
+ * mip pyramid in UASTC with RDO, or levels already in the GPU's format
+ * (store()), the levels compressed by zstd.
  */
 class KtxImg {
  public:
@@ -99,6 +109,15 @@ class KtxImg {
    */
   [[nodiscard]] static KtxImgResult encode(
       const owl::image::Pixels& pixels, EncodeOptions options = {});
+  /**
+   * texture's levels kept as they are (ASTC 4x4 or RGBA8, an encode the app
+   * made itself), compressed by zstd at zstd_level (1 to 22; 3 takes a
+   * fifth of the time of 18 on ASTC, for 8% more bytes). The levels must be
+   * a pyramid's top: each next one half the one before (GL's rule), each
+   * the bytes its format takes at its size.
+   */
+  [[nodiscard]] static KtxImgResult store(const KtxTex& texture,
+                                          int zstd_level = 3);
   /** Whether bytes start as a KTX2 file does (its 12-byte identifier). */
   [[nodiscard]] static bool looksLike(std::span<const std::byte> bytes);
   /** bytes taken as a KTX2 file: the header is read, no level is. */
@@ -112,8 +131,10 @@ class KtxImg {
 
   /**
    * The levels as format, from the smallest whose longer side is at least
-   * side (the base when side is larger, or 0) down to 1x1. A file cut short
-   * or broken is an error here.
+   * side (the base when side is larger, or 0) down to the file's last. A
+   * UASTC file is transcoded; an ASTC 4x4 one is sent as it is, or decoded
+   * to RGBA8 when format is RGBA8; an RGBA8 one is sent as RGBA8 (the
+   * KtxTex says which). A file cut short or broken is an error here.
    */
   [[nodiscard]] KtxTexResult transcode(
       Gpu format, std::uint32_t side) const;
