@@ -17,7 +17,6 @@
 #include <memory>
 #include <string>
 #include <string_view>
-#include <type_traits>
 #include <utility>
 
 #include "owl/async/registry.h"
@@ -84,28 +83,34 @@ std::unique_ptr<thread<QThread>> thread<QThread>::create(std::string_view name,
 
 namespace owl::external::qt::async {
 
+/** A pool's task: Qt copies it (it keeps a std::function). */
+template <typename Task>
+concept CopyableTask = std::invocable<Task&> && std::copy_constructible<Task>;
+/** One Qt couldn't keep: it holds a unique_ptr, say. */
+template <typename Task>
+concept MoveOnlyTask = std::invocable<Task&> && !std::copy_constructible<Task>;
+
 /**
  * Runs task() on pool, as pool.start() does, counted as what while it lasts
  * (Kind::kPool); past limit the watchdog speaks.
  */
-template <typename Task>
+template <CopyableTask Task>
 void start(QThreadPool& pool, std::string_view what, Task task,
            std::chrono::milliseconds limit = owl::async::kWorkLimit) {
-  // Qt keeps a pool's function in a std::function: by copy, so a move-only
-  // task goes in a shared box.
-  if constexpr (std::is_copy_constructible_v<Task>) {
-    pool.start(
-        [what = std::string(what), limit, task = std::move(task)]() mutable {
-          const owl::async::Busy busy(what, limit);
-          std::invoke(task);
-        });
-  } else {
-    auto box = std::make_shared<Task>(std::move(task));
-    pool.start([what = std::string(what), limit, box = std::move(box)] {
-      const owl::async::Busy busy(what, limit);
-      std::invoke(*box);
-    });
-  }
+  pool.start(
+      [what = std::string(what), limit, task = std::move(task)]() mutable {
+        const owl::async::Busy busy(what, limit);
+        std::invoke(task);
+      });
+}
+/** The same for a move-only task, in a shared box. */
+template <MoveOnlyTask Task>
+void start(QThreadPool& pool, std::string_view what, Task task,
+           std::chrono::milliseconds limit = owl::async::kWorkLimit) {
+  start(
+      pool, what,
+      [box = std::make_shared<Task>(std::move(task))] { std::invoke(*box); },
+      limit);
 }
 
 /**

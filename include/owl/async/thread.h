@@ -15,12 +15,18 @@
 #include <string>
 #include <string_view>
 #include <thread>
-#include <type_traits>
 #include <utility>
 
 #include "owl/async/registry.h"
 
 namespace owl::async {
+
+/** What a thread runs when it takes the token that asks it to stop. */
+template <typename Body>
+concept StoppableBody = std::invocable<Body&, std::stop_token>;
+/** What a thread runs when it takes nothing. */
+template <typename Body>
+concept PlainBody = std::invocable<Body&> && !StoppableBody<Body>;
 
 /**
  * A thread over T, made by create(name, body). While body runs, the thread is
@@ -41,22 +47,25 @@ class thread<std::jthread> {
   thread() = default;
 
   /** Starts body; name is what the log, the system and a debugger show. */
-  template <typename Body>
-    requires std::invocable<Body&, std::stop_token> || std::invocable<Body&>
+  template <StoppableBody Body>
   [[nodiscard]] static thread create(std::string_view name, Body body) {
     thread made;
     made.thread_ =
         std::jthread([name = std::string(name),
                       body = std::move(body)](std::stop_token stop) mutable {
-          const owl::async::Member member(name, owl::async::Kind::kJThread);
-          owl::async::detail::name_this_thread(name);
-          if constexpr (std::invocable<Body&, std::stop_token>) {
-            std::invoke(body, std::move(stop));
-          } else {
-            std::invoke(body);
-          }
+          const Member member(name, Kind::kJThread);
+          detail::name_this_thread(name);
+          std::invoke(body, std::move(stop));
         });
     return made;
+  }
+  /** The same for a body that isn't told of a stop. */
+  template <PlainBody Body>
+  [[nodiscard]] static thread create(std::string_view name, Body body) {
+    return create(name, [body = std::move(body)](
+                            const std::stop_token& /*stop*/) mutable {
+      std::invoke(body);
+    });
   }
 
   [[nodiscard]] bool joinable() const { return thread_.joinable(); }

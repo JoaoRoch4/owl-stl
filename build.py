@@ -14,7 +14,8 @@ OWL_VKL. Every library lands in libs/<target>-<type>/ (the user, the same day:
   fileinfo  libowl-fileinfo.a
   image     libowl-image.a
   texture   libowl-texture.a
-  qt        libowl-qt-core.a, libowl-qt-image.a, libowl-qt-log.a
+  qt        libowl-qt-core.a, libowl-qt-image.a, libowl-qt-log.a,
+            libowl-qt-async.a
 
 A part whose libraries this machine lacks is skipped, saying what is missing
 (asked for with --only, it is an error instead). They are looked for in the
@@ -114,7 +115,8 @@ PARTS = (
     Part("image", ("OWL_IMAGE",), ("owl-image",), IMAGE_HEADERS),
     Part("texture", ("OWL_TEXTURE",), ("owl-texture",), (("libktx", "ktx.h"),),
          parts=("image", "vkg")),
-    Part("qt", ("OWL_QT",), ("owl-qt-core", "owl-qt-image", "owl-qt-log"), qt=True),
+    Part("qt", ("OWL_QT",), ("owl-qt-core", "owl-qt-image", "owl-qt-log",
+          "owl-qt-async"), qt=True),
 )
 SWITCHES = tuple(dict.fromkeys(option for part in PARTS for option in part.options))
 
