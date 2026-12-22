@@ -25,8 +25,8 @@ struct Format {
 
 // In the order they are tried: RAW last, since it also takes a plain TIFF.
 constexpr Format kFormats[] = {
-    {isJpeg, openJpeg}, {isPng, openPng}, {isWebp, openWebp},
-    {isAvif, openAvif}, {isJxl, openJxl}, {isGif, openGif},
+    {isJpeg, openJpeg}, {isPng, openPng},    {isWebp, openWebp},
+    {isAvif, openAvif}, {isJxl, openJxl},    {isGif, openGif},
     {isSvg, openSvg},   {maybeRaw, openRaw},
 };
 

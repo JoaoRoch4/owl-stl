@@ -7,6 +7,8 @@
 #define OWL_EXTERNAL_QT_ASYNC_THREAD_H
 
 #include <QAbstractEventDispatcher>
+#include <QCoreApplication>
+#include <QEvent>
 #include <QObject>
 #include <QThread>
 #include <QThreadPool>
@@ -130,6 +132,10 @@ void start(QThreadPool& pool, std::string_view what, Task task,
  * when it wakes with events until it blocks for more. No timer: Qt tells
  * both moments, so an app at rest stays at rest. Made and destroyed on that
  * thread, after the QCoreApplication.
+ *
+ * Qt says it will block before it runs the timers, the sockets and the
+ * window system's events, every touch among them. Those are seen only when
+ * the application is a WatchedApp.
  */
 class LoopWatch {
  public:
@@ -139,9 +145,46 @@ class LoopWatch {
   LoopWatch& operator=(const LoopWatch&) = delete;
 
  private:
+  friend class LoopEvent;
+
+  void work();
+  void rest();
+
   owl::async::Member member_;
+  std::chrono::milliseconds limit_;
+  bool busy_ = false;
   QMetaObject::Connection awake_;
   QMetaObject::Connection block_;
+};
+
+/**
+ * An event being delivered on this thread, until the end of the scope: work
+ * for its LoopWatch, if it has one that thinks the loop at rest. Only while
+ * the event lasts, never up to the loop's next turn: on Android a stopped
+ * app's loop sleeps on a semaphore before it, and that is no stall.
+ */
+class LoopEvent {
+ public:
+  LoopEvent();
+  ~LoopEvent();
+  LoopEvent(const LoopEvent&) = delete;
+  LoopEvent& operator=(const LoopEvent&) = delete;
+
+ private:
+  LoopWatch* watch_; /**< The one told of this event; null for none. */
+};
+
+/** App (a QCoreApplication or one of its kinds) whose LoopWatch sees every
+ * event: WatchedApp<QGuiApplication> app(argc, argv). */
+template <std::derived_from<QCoreApplication> App>
+class WatchedApp : public App {
+ public:
+  using App::App;
+
+  bool notify(QObject* receiver, QEvent* event) override {
+    const LoopEvent at;
+    return App::notify(receiver, event);
+  }
 };
 
 }  // namespace owl::external::qt::async

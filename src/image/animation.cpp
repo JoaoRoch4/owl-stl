@@ -42,8 +42,7 @@ std::expected<std::unique_ptr<Animation>, Error> openAnimation(
   const Animated* format = formatOf(file);
   // A still picture, or a format with no frames: open() reads it.
   if (format == nullptr || !format->many(file)) {
-    return std::unexpected(
-        Error{ErrorKind::kUnsupported, "not an animation"});
+    return std::unexpected(Error{ErrorKind::kUnsupported, "not an animation"});
   }
   return format->open(file);
 }

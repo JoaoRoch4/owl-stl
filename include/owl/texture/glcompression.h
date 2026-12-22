@@ -35,7 +35,8 @@ class GlCompression {
   [[nodiscard]] constexpr gl::Format glFormat() const {
     return compressed() ? gl::Format::astc_4x4 : gl::Format::rgba8;
   }
-  /** The GL's sized internal format: GL_COMPRESSED_RGBA_ASTC_4x4 or GL_RGBA8. */
+  /** The GL's sized internal format: GL_COMPRESSED_RGBA_ASTC_4x4 or GL_RGBA8.
+   */
   [[nodiscard]] constexpr std::uint32_t internalFormat() const {
     return compressed() ? 0x93B0U : 0x8058U;
   }

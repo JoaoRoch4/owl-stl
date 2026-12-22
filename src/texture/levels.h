@@ -17,7 +17,9 @@
 namespace owl::texture::levels {
 
 /** The next level's side: half, rounded down, at least 1 (GL's rule). */
-constexpr std::uint32_t half(std::uint32_t side) { return side > 1 ? side / 2 : 1; }
+constexpr std::uint32_t half(std::uint32_t side) {
+  return side > 1 ? side / 2 : 1;
+}
 
 /** How many levels a picture has down to 1x1. */
 constexpr std::uint32_t count(std::uint32_t width, std::uint32_t height) {
@@ -28,16 +30,19 @@ static_assert(count(333, 77) == 9 && count(1, 1) == 1 && count(640, 480) == 10);
 /** The level after pixels: averaged down to half its size. */
 inline owl::image::Pixels next(const owl::image::Pixels& pixels) {
   return owl::image::downscale(
-      pixels, {static_cast<int>(half(static_cast<std::uint32_t>(pixels.size.width))),
-               static_cast<int>(half(static_cast<std::uint32_t>(pixels.size.height)))});
+      pixels,
+      {static_cast<int>(half(static_cast<std::uint32_t>(pixels.size.width))),
+       static_cast<int>(half(static_cast<std::uint32_t>(pixels.size.height)))});
 }
 
 /** pixels' rows packed one after the other (stride = width * 4). */
 inline std::vector<std::byte> packed(const owl::image::Pixels& pixels) {
   const auto row = static_cast<std::size_t>(pixels.size.width) * 4;
-  std::vector<std::byte> out(row * static_cast<std::size_t>(pixels.size.height));
+  std::vector<std::byte> out(row *
+                             static_cast<std::size_t>(pixels.size.height));
   for (int y = 0; y < pixels.size.height; ++y) {
-    std::memcpy(out.data() + static_cast<std::size_t>(y) * row, pixels.row(y), row);
+    std::memcpy(out.data() + static_cast<std::size_t>(y) * row, pixels.row(y),
+                row);
   }
   return out;
 }
