@@ -28,7 +28,7 @@ Watchdog::~Watchdog() { stop(); }
 
 void Watchdog::stop() {
   if (!thread_.joinable()) return;
-  thread_.request_stop();
+  thread_.ask_to_die();
   thread_.join();
 }
 

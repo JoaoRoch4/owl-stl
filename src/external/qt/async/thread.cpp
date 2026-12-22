@@ -7,6 +7,7 @@
 #include <QString>
 #include <QThread>
 #include <chrono>
+#include <stop_token>
 #include <string_view>
 
 #include "owl/async/registry.h"
@@ -18,15 +19,32 @@ thread<QThread>::thread(std::string_view name) : name_(name) {
   setObjectName(QString::fromStdString(name_));
 }
 
-void thread<QThread>::finish() {
+void thread<QThread>::start(Priority priority) {
+  // Asked to die before and ended: this is another life.
+  if (!isRunning() && stop_.stop_requested()) stop_ = std::stop_source();
+  QThread::start(priority);
+}
+
+void thread<QThread>::ask_to_die() {
+  stop_.request_stop();
   requestInterruption();
   quit();
+}
+
+void thread<QThread>::finish() {
+  if (!isRunning()) {
+    wait();
+    return;
+  }
+  ask_to_die();
+  const owl::async::Busy waiting(detail::waiting_for(name_).what());
   wait();
 }
 
 void thread<QThread>::run() {
-  const owl::async::Member member(name_, owl::async::Kind::kQThread);
-  work();
+  const std::stop_token stop = stop_.get_token();
+  const owl::async::Member member(name_, owl::async::Kind::kQThread, stop);
+  work(stop);
 }
 
 }  // namespace owl::async

@@ -47,6 +47,7 @@ struct ThreadInfo {
   Kind kind = Kind::kJThread;
   std::int64_t id = 0;                /**< The system's (gettid). */
   std::chrono::milliseconds alive{0}; /**< Since it registered. */
+  bool asked = false; /**< Asked to die (thread<T>::ask_to_die()). */
   bool busy = false;
   std::string what;                     /**< The work, while busy. */
   std::chrono::milliseconds working{0}; /**< Since it began, or last beat. */
@@ -54,6 +55,14 @@ struct ThreadInfo {
   std::uint64_t work = 0; /**< Counts its pieces of work: another number is
                              another piece, or a beat. */
 };
+
+/**
+ * Whether the calling thread was asked to die: long work looks between its
+ * steps and returns (the user, 2026-12-22: "nao esquece do raii e ask to
+ * die"). The same on every kind of thread; false on one nobody can ask (the
+ * GUI's, a pool's).
+ */
+[[nodiscard]] bool asked_to_die();
 
 /** Every registered thread, the oldest first. */
 [[nodiscard]] std::vector<ThreadInfo> threads();
@@ -73,6 +82,9 @@ struct Work {
   Work(std::string_view what, std::chrono::milliseconds work_limit);
   [[nodiscard]] std::string_view what() const { return {name.data(), length}; }
 };
+
+/** "waiting for <name>", the wait as a piece of work. */
+Work waiting_for(std::string_view name);
 
 /** The calling thread's entry, or null. */
 [[nodiscard]] Entry* current();
@@ -98,7 +110,8 @@ void name_this_thread(std::string_view name);
  */
 class Member {
  public:
-  Member(std::string_view name, Kind kind);
+  /** stop is what asks this thread to die (asked_to_die()). */
+  Member(std::string_view name, Kind kind, std::stop_token stop = {});
   ~Member();
   Member(const Member&) = delete;
   Member& operator=(const Member&) = delete;

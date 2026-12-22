@@ -10,18 +10,12 @@
 #define OWL_ASYNC_MUTEX_H
 
 #include <mutex>
-#include <string_view>
 #include <thread>
 
 #include "owl/async/registry.h"
 #include "owl/async/threadsafety.h"
 
 namespace owl::async {
-
-namespace detail {
-/** "waiting for <name>", the wait as a piece of work. */
-owl::async::detail::Work waiting_for(std::string_view name);
-}  // namespace detail
 
 /** The lock of T's threads; see each T's. */
 template <typename T>

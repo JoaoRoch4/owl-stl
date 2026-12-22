@@ -10,9 +10,9 @@
 #include <thread>
 #include <utility>
 
+#include "owl/async/registry.h"
 #include "owl/async/thread.h"
 #include "owl/external/qt/log/logger.h"
-#include "owl/async/registry.h"
 
 namespace owl::external::qt::log {
 
@@ -118,7 +118,7 @@ void LogThread::end(bool for_good) {
     idle_ended_ = false;
   }
   // The thread takes the lines queued before it saw the request.
-  thread.request_stop();
+  thread.ask_to_die();
   if (thread.joinable()) thread.join();
   // A line queued after the thread's last look: delivered here.
   std::deque<Record> rest;

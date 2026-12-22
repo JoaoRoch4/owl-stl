@@ -15,6 +15,7 @@
 #include <concepts>
 #include <functional>
 #include <memory>
+#include <stop_token>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -25,33 +26,38 @@
 namespace owl::async {
 
 /**
- * A QThread: create(name, body) makes it, start() runs body(). RAII: the
- * destructor asks it to stop (requestInterruption(), quit()) and waits, so
- * whoever holds it never leaves a thread running behind, nor deletes one
- * that runs (which ends the program). A body that waits on a condition must
- * be woken by its owner before that.
+ * A QThread: create(name, body) makes it, start() runs body(stop_token), or
+ * body() when it takes none. RAII and ask_to_die() as every thread<T>'s: Qt's
+ * own ways are asked too (requestInterruption(), quit()), so a body with an
+ * event loop leaves it. A body that waits on a QWaitCondition must be woken
+ * by its owner after ask_to_die().
  */
 template <>
 class thread<QThread> : public QThread {
  public:
   /** The thread, not started. */
   template <typename Body>
-    requires std::invocable<Body&>
+    requires StoppableBody<Body> || PlainBody<Body>
   [[nodiscard]] static std::unique_ptr<thread> create(std::string_view name,
                                                       Body body);
 
-  /** Asks it to stop and waits until it has. */
+  /** Runs the body; again, once it has ended. */
+  void start(Priority priority = InheritPriority);
+  /** Asks it to stop, and doesn't wait. */
+  void ask_to_die();
+  /** Asks it to die and waits until it has. */
   void finish();
 
  protected:
   explicit thread(std::string_view name);
   /** What the thread does. */
-  virtual void work() = 0;
+  virtual void work(std::stop_token stop) = 0;
 
  private:
   void run() final;
 
   std::string name_;
+  std::stop_source stop_;
 };
 
 namespace detail {
@@ -65,7 +71,14 @@ class QtThreadOf final : public thread<QThread> {
   ~QtThreadOf() override { finish(); }
 
  private:
-  void work() override { std::invoke(body_); }
+  void work(std::stop_token stop) override { call(body_, std::move(stop)); }
+
+  static void call(StoppableBody auto& body, std::stop_token stop) {
+    std::invoke(body, std::move(stop));
+  }
+  static void call(PlainBody auto& body, const std::stop_token& /*stop*/) {
+    std::invoke(body);
+  }
 
   Body body_;
 };
@@ -73,7 +86,7 @@ class QtThreadOf final : public thread<QThread> {
 }  // namespace detail
 
 template <typename Body>
-  requires std::invocable<Body&>
+  requires StoppableBody<Body> || PlainBody<Body>
 std::unique_ptr<thread<QThread>> thread<QThread>::create(std::string_view name,
                                                          Body body) {
   return std::make_unique<detail::QtThreadOf<Body>>(name, std::move(body));

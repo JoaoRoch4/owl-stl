@@ -123,7 +123,7 @@ void Worker::end(bool for_good) {
     idle_ended_ = false;
   }
   // The thread runs the tasks queued before it saw the request.
-  thread.request_stop();
+  thread.ask_to_die();
   if (thread.joinable()) thread.join();
   // A task queued after the thread's last look: run here.
   std::deque<Task> rest;

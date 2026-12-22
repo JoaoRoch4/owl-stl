@@ -31,7 +31,16 @@ concept PlainBody = std::invocable<Body&> && !StoppableBody<Body>;
 /**
  * A thread over T, made by create(name, body). While body runs, the thread is
  * in owl::async's registry, idle until body says what it is at
- * (owl::async::Busy). RAII: whoever holds it stops and joins it at the end.
+ * (owl::async::Busy).
+ *
+ * Its end is the same for every T (the user, 2026-12-22: "nao esquece do raii
+ * e ask to die"). RAII: the destructor asks it to die and waits until it
+ * has, so a thread never outlives who holds it. ask_to_die() asks and
+ * returns at once, to go on with something else meanwhile. The body finds
+ * out by its stop_token, which also wakes a condition_variable_any, or by
+ * owl::async::asked_to_die(). It is never killed: a killed thread leaves its
+ * locks taken. The wait is a piece of work of whoever waits ("waiting for
+ * <name>"), so the watchdog names a thread that doesn't die.
  */
 template <typename T>
 class thread;
@@ -45,15 +54,25 @@ class thread<std::jthread> {
  public:
   /** No thread. */
   thread() = default;
+  ~thread() { finish(); }
+  thread(thread&&) = default;
+  /** The thread held until now is asked to die and waited for. */
+  thread& operator=(thread&& other) {
+    finish();
+    thread_ = std::move(other.thread_);
+    name_ = std::move(other.name_);
+    return *this;
+  }
 
   /** Starts body; name is what the log, the system and a debugger show. */
   template <StoppableBody Body>
   [[nodiscard]] static thread create(std::string_view name, Body body) {
     thread made;
+    made.name_ = name;
     made.thread_ =
         std::jthread([name = std::string(name),
                       body = std::move(body)](std::stop_token stop) mutable {
-          const Member member(name, Kind::kJThread);
+          const Member member(name, Kind::kJThread, stop);
           detail::name_this_thread(name);
           std::invoke(body, std::move(stop));
         });
@@ -69,11 +88,23 @@ class thread<std::jthread> {
   }
 
   [[nodiscard]] bool joinable() const { return thread_.joinable(); }
-  void join() { thread_.join(); }
-  bool request_stop() { return thread_.request_stop(); }
+  /** Waits until its body has returned. */
+  void join() {
+    const Busy waiting(detail::waiting_for(name_).what());
+    thread_.join();
+  }
+  /** Asks it to stop, and doesn't wait. */
+  void ask_to_die() { thread_.request_stop(); }
+  /** Asks it to die and waits until it has; nothing when it is empty. */
+  void finish() {
+    if (!thread_.joinable()) return;
+    ask_to_die();
+    join();
+  }
   [[nodiscard]] std::thread::id get_id() const { return thread_.get_id(); }
 
  private:
+  std::string name_;
   std::jthread thread_;
 };
 

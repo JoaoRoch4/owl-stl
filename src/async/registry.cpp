@@ -47,13 +47,19 @@ namespace detail {
 
 /** A registered thread. */
 struct Entry {
-  Entry(std::string_view thread_name, Kind thread_kind, std::uint64_t number)
-      : key(number), name(thread_name), kind(thread_kind), id(system_id()) {}
+  Entry(std::string_view thread_name, Kind thread_kind, std::uint64_t number,
+        std::stop_token asks)
+      : key(number),
+        name(thread_name),
+        kind(thread_kind),
+        id(system_id()),
+        stop(std::move(asks)) {}
 
   const std::uint64_t key;
   const std::string name;
   const Kind kind;
   const std::int64_t id;
+  const std::stop_token stop;
   const Clock::time_point started = Clock::now();
   std::mutex mutex;  // The rest is under it.
   bool busy = false;
@@ -118,6 +124,10 @@ std::string_view kind_name(Kind kind) {
   return kNames.at(static_cast<std::size_t>(kind));
 }
 
+bool asked_to_die() {
+  return t_entry != nullptr && t_entry->stop.stop_requested();
+}
+
 std::vector<ThreadInfo> threads() {
   std::vector<ThreadInfo> found;
   for (const std::shared_ptr<detail::Entry>& entry : entries()) {
@@ -129,6 +139,7 @@ std::vector<ThreadInfo> threads() {
                     .kind = entry->kind,
                     .id = entry->id,
                     .alive = duration_cast<milliseconds>(now - entry->started),
+                    .asked = entry->stop.stop_requested(),
                     .busy = entry->busy,
                     .what = {},
                     .work = entry->count};
@@ -197,11 +208,12 @@ void name_this_thread(std::string_view name) {
 
 }  // namespace detail
 
-Member::Member(std::string_view name, Kind kind) {
+Member::Member(std::string_view name, Kind kind, std::stop_token stop) {
   if (t_entry != nullptr) return;
   Registry& all = registry();
   const std::scoped_lock lock(all.mutex);
-  entry_ = std::make_shared<detail::Entry>(name, kind, all.next_key++);
+  entry_ = std::make_shared<detail::Entry>(name, kind, all.next_key++,
+                                           std::move(stop));
   all.entries.push_back(entry_);
   t_entry = entry_.get();
 }
