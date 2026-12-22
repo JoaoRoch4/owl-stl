@@ -66,7 +66,7 @@ ON_PHONE = IN_TERMUX or TERMUX_PREFIX.exists()
 """The phone, its Fedora container included: few jobs, or Android kills it."""
 
 ANDROID_API = 36
-"""The OwlView's minSdk."""
+"""The OwlView's minSdk, and the phone's Android for the builds in Termux."""
 MIN_QT = (6, 8)
 """src/external/qt's find_package."""
 TYPES = {"release": "Release", "debug": "Debug", "relwithdebinfo": "RelWithDebInfo"}
@@ -334,6 +334,12 @@ def toolchain_flags(machine: Machine) -> list[str]:
         flags += compiler()
         if IN_TERMUX:  # As Termux's own packages: CMake would say Android.
             flags += ["-DCMAKE_SYSTEM_NAME=Linux", "-DCMAKE_SYSTEM_PROCESSOR=aarch64"]
+            # Its clang targets API 24, whose headers hide what the phone's libc
+            # has (pthread_getname_np): the phone's API, as the vcpkg triplet's
+            # (the user, 2026-12-22: "configura para o Android 36, que é o que
+            # eu tenho aqui").
+            target_flag = f"--target=aarch64-unknown-linux-android{ANDROID_API}"
+            flags += [f"-DCMAKE_{language}_FLAGS={target_flag}" for language in ("C", "CXX")]
         if machine.qt is not None and machine.qt != Path("/usr"):
             flags.append(f"-DCMAKE_PREFIX_PATH={machine.qt}")
     if machine.libs is not None:
