@@ -9,6 +9,7 @@
 #ifndef OWL_ASYNC_MUTEX_H
 #define OWL_ASYNC_MUTEX_H
 
+#include <chrono>
 #include <mutex>
 #include <thread>
 
@@ -41,6 +42,63 @@ class OWL_CAPABILITY("mutex") mutex<std::jthread> {
 
  private:
   std::mutex mutex_;
+  const char* name_ = "a lock";
+};
+
+/** A mutex the thread that holds it may lock again. Prefer mutex<T>: needing
+ * this one usually means a lock taken too early. See each T's. */
+template <typename T>
+class recursive_mutex;
+
+/** A std::recursive_mutex. */
+template <>
+class OWL_CAPABILITY("mutex") recursive_mutex<std::jthread> {
+ public:
+  recursive_mutex() = default;
+  explicit recursive_mutex(const char* name) : name_(name) {}
+  recursive_mutex(const recursive_mutex&) = delete;
+  recursive_mutex& operator=(const recursive_mutex&) = delete;
+
+  void lock() OWL_ACQUIRE() {
+    if (mutex_.try_lock()) return;
+    const owl::async::Busy waiting(detail::waiting_for(name_).what());
+    mutex_.lock();
+  }
+  bool try_lock() OWL_TRY_ACQUIRE(true) { return mutex_.try_lock(); }
+  void unlock() OWL_RELEASE() { mutex_.unlock(); }
+
+ private:
+  std::recursive_mutex mutex_;
+  const char* name_ = "a lock";
+};
+
+/** A mutex a thread may give up waiting for. See each T's. */
+template <typename T>
+class timed_mutex;
+
+/** A std::timed_mutex. */
+template <>
+class OWL_CAPABILITY("mutex") timed_mutex<std::jthread> {
+ public:
+  timed_mutex() = default;
+  explicit timed_mutex(const char* name) : name_(name) {}
+  timed_mutex(const timed_mutex&) = delete;
+  timed_mutex& operator=(const timed_mutex&) = delete;
+
+  void lock() OWL_ACQUIRE() {
+    if (mutex_.try_lock()) return;
+    const owl::async::Busy waiting(detail::waiting_for(name_).what());
+    mutex_.lock();
+  }
+  bool try_lock() OWL_TRY_ACQUIRE(true) { return mutex_.try_lock(); }
+  /** Whether it got the lock before the time was up. */
+  bool try_lock_for(std::chrono::milliseconds time) OWL_TRY_ACQUIRE(true) {
+    return mutex_.try_lock_for(time);
+  }
+  void unlock() OWL_RELEASE() { mutex_.unlock(); }
+
+ private:
+  std::timed_mutex mutex_;
   const char* name_ = "a lock";
 };
 

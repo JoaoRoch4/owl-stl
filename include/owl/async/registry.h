@@ -65,6 +65,15 @@ struct ThreadInfo {
  */
 [[nodiscard]] bool asked_to_die();
 
+/** What asks the calling thread to die, for a wait that must end then
+ * (condition_variable<T>::wait()); one that never asks on a thread nobody can
+ * ask. */
+[[nodiscard]] std::stop_token this_stop_token();
+
+/** Sleeps for time, or until the calling thread is asked to die; whether it
+ * slept it all. */
+bool sleep_for(std::chrono::milliseconds time);
+
 /**
  * The calling thread is alive and getting on with its work: the work's limit
  * counts from now again (the user, 2026-12-22: "E o heartbeat"). Long work

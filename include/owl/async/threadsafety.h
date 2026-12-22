@@ -32,6 +32,18 @@
   OWL_THREAD_ATTRIBUTE(try_acquire_capability(__VA_ARGS__))
 /** A function that returns with these locks (or this) released. */
 #define OWL_RELEASE(...) OWL_THREAD_ATTRIBUTE(release_capability(__VA_ARGS__))
+/** As OWL_REQUIRES, held at least for reading (owl::async::shared_lock). */
+#define OWL_REQUIRES_SHARED(...) \
+  OWL_THREAD_ATTRIBUTE(requires_shared_capability(__VA_ARGS__))
+/** As OWL_ACQUIRE, for reading. */
+#define OWL_ACQUIRE_SHARED(...) \
+  OWL_THREAD_ATTRIBUTE(acquire_shared_capability(__VA_ARGS__))
+/** As OWL_TRY_ACQUIRE, for reading. */
+#define OWL_TRY_ACQUIRE_SHARED(...) \
+  OWL_THREAD_ATTRIBUTE(try_acquire_shared_capability(__VA_ARGS__))
+/** As OWL_RELEASE, of a lock held for reading. */
+#define OWL_RELEASE_SHARED(...) \
+  OWL_THREAD_ATTRIBUTE(release_shared_capability(__VA_ARGS__))
 /** A function the analysis skips: say why next to it. */
 #define OWL_NO_THREAD_SAFETY_ANALYSIS \
   OWL_THREAD_ATTRIBUTE(no_thread_safety_analysis)

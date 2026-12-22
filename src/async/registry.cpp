@@ -146,6 +146,20 @@ bool asked_to_die() {
   return t_entry != nullptr && t_entry->stop.stop_requested();
 }
 
+std::stop_token this_stop_token() {
+  return t_entry != nullptr ? t_entry->stop : std::stop_token();
+}
+
+bool sleep_for(milliseconds time) {
+  const std::stop_token stop = this_stop_token();
+  std::mutex mutex;
+  std::condition_variable_any wake;
+  std::unique_lock lock(mutex);
+  // Never ready: only the time or the stop end it.
+  wake.wait_for(lock, stop, time, [] { return false; });
+  return !stop.stop_requested();
+}
+
 std::vector<ThreadInfo> threads() {
   std::vector<ThreadInfo> found;
   for (const std::shared_ptr<detail::Entry>& entry : entries()) {

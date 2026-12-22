@@ -5,6 +5,7 @@
 
 #include <QMutex>
 #include <QThread>
+#include <chrono>
 
 #include "owl/async/mutex.h"
 
@@ -24,6 +25,49 @@ class OWL_CAPABILITY("mutex") mutex<QThread> : public QMutex {
     QMutex::lock();
   }
   bool try_lock() OWL_TRY_ACQUIRE(true) { return QMutex::tryLock(); }
+  void unlock() OWL_RELEASE() { QMutex::unlock(); }
+
+ private:
+  const char* name_ = "a lock";
+};
+
+/** A QRecursiveMutex. */
+template <>
+class OWL_CAPABILITY("mutex")
+    recursive_mutex<QThread> : public QRecursiveMutex {
+ public:
+  recursive_mutex() = default;
+  explicit recursive_mutex(const char* name) : name_(name) {}
+
+  void lock() OWL_ACQUIRE() {
+    if (QRecursiveMutex::tryLock()) return;
+    const owl::async::Busy waiting(detail::waiting_for(name_).what());
+    QRecursiveMutex::lock();
+  }
+  bool try_lock() OWL_TRY_ACQUIRE(true) { return QRecursiveMutex::tryLock(); }
+  void unlock() OWL_RELEASE() { QRecursiveMutex::unlock(); }
+
+ private:
+  const char* name_ = "a lock";
+};
+
+/** A QMutex, which can already give up. */
+template <>
+class OWL_CAPABILITY("mutex") timed_mutex<QThread> : public QMutex {
+ public:
+  timed_mutex() = default;
+  explicit timed_mutex(const char* name) : name_(name) {}
+
+  void lock() OWL_ACQUIRE() {
+    if (QMutex::tryLock()) return;
+    const owl::async::Busy waiting(detail::waiting_for(name_).what());
+    QMutex::lock();
+  }
+  bool try_lock() OWL_TRY_ACQUIRE(true) { return QMutex::tryLock(); }
+  /** Whether it got the lock before the time was up. */
+  bool try_lock_for(std::chrono::milliseconds time) OWL_TRY_ACQUIRE(true) {
+    return QMutex::try_lock_for(time);
+  }
   void unlock() OWL_RELEASE() { QMutex::unlock(); }
 
  private:
