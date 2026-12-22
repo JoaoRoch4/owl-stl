@@ -11,7 +11,6 @@
 
 #include <QDateTime>
 #include <QString>
-#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstddef>
@@ -56,10 +55,7 @@ namespace detail {
  * so it is dropped by the logger and the bridge sends it to the handler
  * before it alone.
  */
-inline bool& in_sink() {
-  thread_local bool inside = false;
-  return inside;
-}
+bool& in_sink();
 
 }  // namespace detail
 
@@ -78,8 +74,7 @@ class Logger {
    * A logger for an app built as build, at the level that build suggests
    * (owl::log::default_level()). The sink's target must outlive it.
    */
-  explicit Logger(owl::log::Build build, Sink sink = {})
-      : build_(build), level_(owl::log::default_level(build)), sink_(sink) {}
+  explicit Logger(owl::log::Build build, Sink sink = {});
 
   Logger(const Logger&) = delete;
   Logger& operator=(const Logger&) = delete;
@@ -102,10 +97,7 @@ class Logger {
   }
 
   /** Where the records go; an empty sink drops them. */
-  void set_sink(Sink sink) {
-    const std::scoped_lock lock(mutex_);
-    sink_ = sink;
-  }
+  void set_sink(Sink sink);
 
   /** Whether a line of category at level would be written. */
   [[nodiscard]] bool wants(const Category& category,
@@ -129,10 +121,7 @@ class Logger {
           owl::log::detail::fit(buffer, static_cast<std::size_t>(written.size));
     } catch (const std::exception&) {
       // A format that fails at run time: say so instead of throwing.
-      constexpr std::string_view kFailed =
-          "owl::log: this message could not be formatted";
-      std::ranges::copy(kFailed, buffer.begin());
-      size = kFailed.size();
+      size = owl::log::detail::put_failure(buffer);
     }
     deliver(category.name(), level,
             QString::fromUtf8(buffer.data(), static_cast<qsizetype>(size)),
@@ -180,16 +169,10 @@ class Logger {
    * as it is: no format, the same level checks.
    */
   void forward(const Category& category, owl::log::Level level, QString message,
-               std::source_location where) const {
-    if (!wants(category, level)) return;
-    deliver(category.name(), level, std::move(message), where);
-  }
+               std::source_location where) const;
   /** The same, for a category known only by name (Qt's): the logger's level. */
   void forward(std::string_view category, owl::log::Level level,
-               QString message, std::source_location where) const {
-    if (!wants(std::nullopt, level)) return;
-    deliver(category, level, std::move(message), where);
-  }
+               QString message, std::source_location where) const;
 
  private:
   [[nodiscard]] bool wants(std::optional<owl::log::Level> own,
@@ -198,31 +181,7 @@ class Logger {
   }
 
   void deliver(std::string_view category, owl::log::Level level,
-               QString message, std::source_location where) const {
-    if (detail::in_sink()) return;  // From inside a sink: see in_sink().
-    const Record record{
-        .level = level,
-        .message = std::move(message),
-        .category = QString::fromUtf8(category.data(),
-                                      static_cast<qsizetype>(category.size())),
-        .where = where,
-        .time = QDateTime::currentDateTime()};
-    // The sink is copied under the lock and called outside it (the user,
-    // 2026-12-14: "Revisa se nada esta bloqueando a main theread e a de ui"):
-    // held across the call, one thread's line made every other thread's
-    // wait (perf: a quarter of a busy log's time in the lock's wait and
-    // wake). A sink is called from many threads at once, so it guards its
-    // own state (Ring, Fanout's sinks, the app's file writer).
-    Sink sink;
-    {
-      const std::scoped_lock lock(mutex_);
-      sink = sink_;
-    }
-    if (!sink) return;
-    detail::in_sink() = true;
-    sink(record);
-    detail::in_sink() = false;
-  }
+               QString message, std::source_location where) const;
 
   owl::log::Build build_;
   std::atomic<bool> enabled_{true};

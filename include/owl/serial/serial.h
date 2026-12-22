@@ -11,7 +11,7 @@
 // thread.
 //
 // Only the templates live here: writeFile() and the errno helpers are
-// compiled once into libowl.a (src/serial/serial.cpp), at -O3 (the user,
+// compiled once into libowl-serial.a (src/serial/serial.cpp), at -O3 (the user,
 // 2026-12-12: "compila o owlstl para um .a").
 
 #ifndef OWL_SERIAL_SERIAL_H

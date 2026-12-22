@@ -27,44 +27,22 @@ class Ring {
     Record record;
   };
 
-  explicit Ring(qsizetype capacity) : capacity_(capacity > 0 ? capacity : 1) {}
+  explicit Ring(qsizetype capacity);
 
   Ring(const Ring&) = delete;
   Ring& operator=(const Ring&) = delete;
 
   /** Keeps record, dropping the oldest past the capacity. */
-  void add(const Record& record) {
-    HDelegate<void()> notify;
-    {
-      const std::scoped_lock lock(mutex_);
-      lines_.append(Line{.seq = ++last_, .record = record});
-      if (lines_.size() > capacity_) lines_.removeFirst();
-      notify = notify_;
-    }
-    if (notify) notify();
-  }
+  void add(const Record& record);
 
   /** The lines after seq, oldest first. */
-  [[nodiscard]] QList<Line> since(qint64 seq) const {
-    const std::scoped_lock lock(mutex_);
-    QList<Line> out;
-    for (const Line& line : lines_) {
-      if (line.seq > seq) out.append(line);
-    }
-    return out;
-  }
+  [[nodiscard]] QList<Line> since(qint64 seq) const;
 
   /** The newest line's number; 0 before the first. */
-  [[nodiscard]] qint64 last() const {
-    const std::scoped_lock lock(mutex_);
-    return last_;
-  }
+  [[nodiscard]] qint64 last() const;
 
   /** Called after each line comes in; its target must outlive the ring. */
-  void set_notify(HDelegate<void()> notify) {
-    const std::scoped_lock lock(mutex_);
-    notify_ = notify;
-  }
+  void set_notify(HDelegate<void()> notify);
 
   /** The sink to give the logger (or a Fanout). */
   [[nodiscard]] Sink sink() { return Sink::bind<&Ring::add>(*this); }
@@ -72,8 +50,8 @@ class Ring {
  private:
   const qsizetype capacity_;
   mutable std::mutex mutex_;
-  QList<Line> lines_;          // Under mutex_.
-  qint64 last_ = 0;            // Under mutex_.
+  QList<Line> lines_;         // Under mutex_.
+  qint64 last_ = 0;           // Under mutex_.
   HDelegate<void()> notify_;  // Under mutex_.
 };
 
