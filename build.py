@@ -103,11 +103,12 @@ IMAGE_HEADERS = (("libjpeg-turbo", "jpeglib.h"), ("libpng", "png.h"),
 
 PARTS = (
     Part("core", (), ("owl",)),
-    Part("vkl", ("OWL_VKL", "OWL_VK"), ("vkl",), android=False,
+    Part("vkl", ("OWL_VKL", "OWL_VK"), ("vkl",), parts=("core",), android=False,
          std_print=True),
-    Part("vkg", ("OWL_VKL", "OWL_GL"), ("vkg",), (("OpenGL ES 3.2", "GLES3/gl32.h"),)),
+    Part("vkg", ("OWL_VKL", "OWL_GL"), ("vkg",), (("OpenGL ES 3.2", "GLES3/gl32.h"),),
+         parts=("core",)),
     Part("glesk", ("OWL_VKL", "OWL_GL", "OWL_GLESK"), ("glesk",),
-         (("EGL", "EGL/egl.h"),), parts=("vkg",)),
+         (("EGL", "EGL/egl.h"),), parts=("core", "vkg")),
     Part("serial", ("OWL_SERIAL",), ("owl-serial",),
          (("reflect-cpp", "rfl/msgpack.hpp"), ("msgpack-c", "msgpack.h"))),
     Part("term", ("OWL_TERM",), ("owl-term-print",),
@@ -117,9 +118,9 @@ PARTS = (
           ("Exiv2", "exiv2/exiv2.hpp"))),
     Part("image", ("OWL_IMAGE",), ("owl-image",), IMAGE_HEADERS),
     Part("texture", ("OWL_TEXTURE",), ("owl-texture",), (("libktx", "ktx.h"),),
-         parts=("image", "vkg")),
+         parts=("core", "image", "vkg")),
     Part("qt", ("OWL_QT",), ("owl-qt-core", "owl-qt-image", "owl-qt-log",
-          "owl-qt-async"), qt=True),
+          "owl-qt-async"), parts=("core",), qt=True),
 )
 SWITCHES = tuple(dict.fromkeys(option for part in PARTS for option in part.options))
 
