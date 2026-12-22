@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: BSD-3-Clause
-// owl::thread::sptr: a shared pointer that any thread reads or swaps (the
+// owl::async::sptr: a shared pointer that any thread reads or swaps (the
 // user, 2026-12-15: "Tambem adiciona owl::thread::sptr"; a shared slot, as
 // vkl's RefSlot). A reader takes a std::shared_ptr and keeps that value for
 // as long as it holds it, whatever the slot gets later; a writer publishes a
 // whole new value. Nothing is changed in place, so a reader never sees half
 // of a change.
-#ifndef OWL_THREAD_SPTR_H
-#define OWL_THREAD_SPTR_H
+#ifndef OWL_ASYNC_SPTR_H
+#define OWL_ASYNC_SPTR_H
 
 #include <memory>
 #include <mutex>
 #include <utility>
 
-namespace owl::thread {
+namespace owl::async {
 
 /**
  * A std::shared_ptr<T> behind a short lock: load(), store(), exchange(),
@@ -95,6 +95,6 @@ class sptr {
   std::shared_ptr<T> value_;  // Under mutex_.
 };
 
-}  // namespace owl::thread
+}  // namespace owl::async
 
-#endif  // OWL_THREAD_SPTR_H
+#endif  // OWL_ASYNC_SPTR_H

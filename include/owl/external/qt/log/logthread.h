@@ -24,6 +24,7 @@
 #include <thread>
 #include <utility>
 
+#include "owl/async/thread.h"
 #include "owl/external/qt/log/logger.h"
 
 namespace owl::external::qt::log {
@@ -89,12 +90,12 @@ class LogThread {
   mutable std::mutex mutex_;
   std::condition_variable_any wake_;
   std::condition_variable_any done_;
-  std::deque<Record> queue_;     // Under mutex_.
-  std::uint64_t added_ = 0;      // Under mutex_.
-  std::uint64_t delivered_ = 0;  // Under mutex_.
-  std::jthread thread_;          // Under mutex_.
-  bool closed_ = false;          // Under mutex_.
-  bool idle_ended_ = false;      // Under mutex_: thread_ returned from run().
+  std::deque<Record> queue_;                 // Under mutex_.
+  std::uint64_t added_ = 0;                  // Under mutex_.
+  std::uint64_t delivered_ = 0;              // Under mutex_.
+  owl::async::thread<std::jthread> thread_;  // Under mutex_.
+  bool closed_ = false;                      // Under mutex_.
+  bool idle_ended_ = false;  // Under mutex_: thread_ returned from run().
   const std::chrono::milliseconds linger_;
 };
 

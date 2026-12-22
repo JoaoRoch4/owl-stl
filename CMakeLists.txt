@@ -30,7 +30,7 @@
 # apart and off by default too (OWL_TERM): owl::term-print, the colors and
 # lines of a terminal stream on vcpkg's termcolor (credited in NOTICE).
 cmake_minimum_required(VERSION 3.21)
-project(owl VERSION 0.22.0 LANGUAGES CXX)
+project(owl VERSION 0.23.0 LANGUAGES CXX)
 # For clangd (build/compile_commands.json).
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -70,7 +70,8 @@ endfunction()
 # What is no template or constexpr is compiled once, in src/, and not in every
 # file that includes the header (the user, 2026-12-22: "no owlstl cria mais
 # arquivos cpp para compiliar na lib do que so header").
-add_library(owl STATIC src/log/logger.cpp src/async/worker.cpp)
+add_library(owl STATIC src/log/logger.cpp src/async/worker.cpp
+    src/async/mutex.cpp src/async/registry.cpp src/async/watchdog.cpp)
 add_library(owl::owl ALIAS owl)
 target_compile_features(owl PUBLIC cxx_std_23)
 target_include_directories(owl PUBLIC

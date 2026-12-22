@@ -6,18 +6,26 @@
 #include <deque>
 #include <mutex>
 #include <stop_token>
+#include <string_view>
 #include <thread>
 #include <utility>
 
+#include "owl/async/registry.h"
+#include "owl/async/thread.h"
+
 namespace owl::async {
 
-Worker::Worker(std::chrono::milliseconds linger) : linger_(linger) {}
+Worker::Worker(std::chrono::milliseconds linger) : Worker("worker", linger) {}
+
+Worker::Worker(std::string_view name, std::chrono::milliseconds linger)
+    : linger_(linger), name_(name) {}
 
 Worker::~Worker() { close(); }
 
 Posted Worker::post(Task task) {
   bool wake = false;
-  std::jthread ended;  // One that ended idle: joined here, off the lock.
+  owl::async::thread<std::jthread>
+      ended;  // One that ended idle: joined here, off the lock.
   {
     const std::scoped_lock lock(mutex_);
     if (!closed_) {
@@ -31,7 +39,8 @@ Posted Worker::post(Task task) {
         idle_ended_ = false;
       }
       if (!thread_.joinable()) {
-        thread_ = std::jthread([this](std::stop_token stop) { run(stop); });
+        thread_ = owl::async::thread<std::jthread>::create(
+            name_, [this](std::stop_token stop) { run(stop); });
         wake = false;  // A new thread looks at the queue first.
       }
     }
@@ -86,9 +95,15 @@ void Worker::run(const std::stop_token& stop) {
     std::deque<Task> batch;
     batch.swap(queue_);
     lock.unlock();
-    for (Task& task : batch) task();
     const std::uint64_t count = batch.size();
-    batch.clear();  // The captures are freed here, on the worker.
+    {
+      owl::async::Busy busy(name_);
+      for (Task& task : batch) {
+        busy.beat();
+        task();
+      }
+      batch.clear();  // The captures are freed here, on the worker.
+    }
     lock.lock();
     ran_ += count;
     done_.notify_all();
@@ -97,7 +112,7 @@ void Worker::run(const std::stop_token& stop) {
 }
 
 void Worker::end(bool for_good) {
-  std::jthread thread;
+  owl::async::thread<std::jthread> thread;
   {
     const std::scoped_lock lock(mutex_);
     if (for_good) closed_ = true;
