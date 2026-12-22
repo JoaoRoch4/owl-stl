@@ -16,6 +16,7 @@
 #include <utility>
 
 #include "image/gifxmp.h"
+#include "owl/attributes.h"
 #include "owl/fileinfo/source.h"
 
 #if OWL_TAGLIB
@@ -74,7 +75,7 @@ std::string lowercase(std::string_view text) {
  * QFileInfo::suffix() (the app's tagFormatOf() reads that): empty without
  * a dot.
  */
-std::string_view suffixOf(std::string_view path) {
+std::string_view suffixOf(std::string_view path OWL_LIFETIMEBOUND) {
   const std::size_t slash = path.find_last_of('/');
   const std::string_view name =
       slash == std::string_view::npos ? path : path.substr(slash + 1);
@@ -84,7 +85,7 @@ std::string_view suffixOf(std::string_view path) {
 }
 
 /** Qt's QString::trimmed() on UTF-8: ASCII white space off both ends. */
-std::string_view trimmed(std::string_view text) {
+std::string_view trimmed(std::string_view text OWL_LIFETIMEBOUND) {
   constexpr std::string_view kSpace{" \t\n\v\f\r"};
   const std::size_t first = text.find_first_not_of(kSpace);
   if (first == std::string_view::npos) return {};

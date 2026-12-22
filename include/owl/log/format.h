@@ -27,9 +27,9 @@ struct Format {
   template <class Text>
     requires std::convertible_to<const Text&, std::string_view>
   consteval Format(  // NOLINT(google-explicit-constructor)
-      const Text& text,
-      std::source_location where = std::source_location::current())
-      : text(text), where(where) {}
+      const Text& written,
+      std::source_location call = std::source_location::current())
+      : text(written), where(call) {}
 
   std::format_string<Args...> text; /**< The format, as std::format's. */
   std::source_location where;       /**< The call that logs. */

@@ -9,12 +9,14 @@
 #include <cstdint>
 #include <exception>
 #include <format>
-#include <mutex>
 #include <source_location>
 #include <string_view>
 #include <type_traits>
 #include <utility>
 
+#include "owl/async/plainmutex.h"
+#include "owl/async/threadsafety.h"
+#include "owl/attributes.h"
 #include "owl/hdelegate.h"
 #include "owl/log/format.h"
 #include "owl/log/level.h"
@@ -59,7 +61,7 @@ enum class Colors : std::uint8_t {
 };
 
 /** The file of a path, without its folders. */
-constexpr std::string_view base_name(std::string_view path) {
+constexpr std::string_view base_name(std::string_view path OWL_LIFETIMEBOUND) {
   const std::size_t slash = path.find_last_of("/\\");
   return slash == std::string_view::npos ? path : path.substr(slash + 1);
 }
@@ -142,7 +144,7 @@ class Logger {
   }
 
   /** Where the records go; an empty sink drops them. */
-  void set_sink(Sink sink);
+  void set_sink(Sink sink) OWL_EXCLUDES(mutex_);
 
   /** Whether a message at level would be written: test before costly work. */
   [[nodiscard]] bool wants(Level level) const {
@@ -198,14 +200,14 @@ class Logger {
  private:
   /** A formatted message as a Record to the sink, under the lock. */
   void deliver(Level level, std::string_view message,
-               std::source_location where) const;
+               std::source_location where) const OWL_EXCLUDES(mutex_);
 
   Build build_;
   std::atomic<bool> enabled_{true};
   std::atomic<Level> level_;
   std::atomic<bool> colors_{false};
-  mutable std::mutex mutex_;
-  Sink sink_;  // Under mutex_.
+  mutable owl::async::detail::plain_mutex mutex_;
+  Sink sink_ OWL_GUARDED_BY(mutex_);
 };
 
 }  // namespace owl::log

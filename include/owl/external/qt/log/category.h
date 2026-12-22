@@ -11,6 +11,7 @@
 #include <string_view>
 #include <type_traits>
 
+#include "owl/attributes.h"
 #include "owl/log/level.h"
 
 namespace owl::external::qt::log {
@@ -22,7 +23,8 @@ namespace owl::external::qt::log {
  */
 class Category {
  public:
-  constexpr explicit Category(std::string_view name) : name_(name) {}
+  constexpr explicit Category(std::string_view name OWL_LIFETIMEBOUND)
+      : name_(name) {}
 
   Category(const Category&) = delete;
   Category& operator=(const Category&) = delete;

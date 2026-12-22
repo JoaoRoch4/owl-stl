@@ -8,6 +8,7 @@
 #include <chrono>
 
 #include "owl/async/mutex.h"
+#include "owl/attributes.h"
 
 namespace owl::async {
 
@@ -16,8 +17,10 @@ template <>
 class OWL_CAPABILITY("mutex") mutex<QThread> : public QMutex {
  public:
   mutex() = default;
-  /** name (a literal) tells this lock from others in the watchdog's lines. */
-  explicit mutex(const char* name) : name_(name) {}
+  /** name (a literal) tells this lock from others in the watchdog's lines.
+   * A global one is ready before any code runs (constinit). */
+  constexpr explicit mutex(const char* name OWL_LIFETIMEBOUND) noexcept
+      : name_(name) {}
 
   void lock() OWL_ACQUIRE() {
     if (QMutex::tryLock()) return;
@@ -37,7 +40,7 @@ class OWL_CAPABILITY("mutex")
     recursive_mutex<QThread> : public QRecursiveMutex {
  public:
   recursive_mutex() = default;
-  explicit recursive_mutex(const char* name) : name_(name) {}
+  explicit recursive_mutex(const char* name OWL_LIFETIMEBOUND) : name_(name) {}
 
   void lock() OWL_ACQUIRE() {
     if (QRecursiveMutex::tryLock()) return;
@@ -56,7 +59,7 @@ template <>
 class OWL_CAPABILITY("mutex") timed_mutex<QThread> : public QMutex {
  public:
   timed_mutex() = default;
-  explicit timed_mutex(const char* name) : name_(name) {}
+  explicit timed_mutex(const char* name OWL_LIFETIMEBOUND) : name_(name) {}
 
   void lock() OWL_ACQUIRE() {
     if (QMutex::tryLock()) return;

@@ -30,7 +30,7 @@
 # apart and off by default too (OWL_TERM): owl::term-print, the colors and
 # lines of a terminal stream on vcpkg's termcolor (credited in NOTICE).
 cmake_minimum_required(VERSION 3.21)
-project(owl VERSION 0.26.0 LANGUAGES CXX)
+project(owl VERSION 0.27.0 LANGUAGES CXX)
 # For clangd (build/compile_commands.json).
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -53,6 +53,8 @@ option(OWL_IMAGE
     "owl::image: picture decoders on libjpeg-turbo and friends (src/image)" OFF)
 option(OWL_TEXTURE
     "owl::texture: KTX2 files and GPU levels on the libktx (src/texture); needs OWL_IMAGE and OWL_VKL" OFF)
+
+include(cmake/owlwarnings.cmake)
 
 # owl_speed(<target>): the library's own compiled code at -O3, for speed
 # only, size no concern (the user, 2026-12-12: "liga a otimizaçao maxima 03
@@ -79,17 +81,15 @@ target_include_directories(owl PUBLIC
     $<INSTALL_INTERFACE:include>)
 owl_speed(owl)
 
-# owl::log's headers compiled on their own, with their values checked (and
-# clangd's flags for them): only when this is the project being built.
+# owl::log's headers and owl::async's locks compiled on their own, with their
+# values checked (and clangd's flags for them): only when this is the project
+# being built.
 if(PROJECT_IS_TOP_LEVEL)
-    add_library(owl-log-headers OBJECT src/log/headers.cpp)
+    add_library(owl-log-headers OBJECT src/log/headers.cpp
+        src/async/headers.cpp)
     target_link_libraries(owl-log-headers PRIVATE owl)
-    set(owl_log_warnings -Wall -Wextra -Wpedantic -Wconversion
-        -Wsign-conversion -Wold-style-cast)
-    foreach(owl_target IN ITEMS owl owl-log-headers)
-        target_compile_options(${owl_target} PRIVATE
-            "$<$<CXX_COMPILER_ID:Clang,AppleClang,GNU>:${owl_log_warnings}>")
-    endforeach()
+    owl_warnings(owl)
+    owl_warnings(owl-log-headers)
 endif()
 
 if(OWL_FILEINFO)
@@ -151,6 +151,8 @@ if(OWL_TERM)
     if(PROJECT_IS_TOP_LEVEL)
         add_library(owl-term-headers OBJECT src/term/headers.cpp)
         target_link_libraries(owl-term-headers PRIVATE owl-term-print)
+        owl_warnings(owl-term-print)
+        owl_warnings(owl-term-headers)
     endif()
 endif()
 
@@ -175,16 +177,14 @@ if(OWL_SERIAL)
     target_link_libraries(owl-serial PUBLIC reflectcpp::reflectcpp)
     owl_speed(owl-serial)
     if(PROJECT_IS_TOP_LEVEL)
-        target_compile_options(owl-serial PRIVATE
-            "$<$<CXX_COMPILER_ID:Clang,AppleClang,GNU>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wsign-conversion;-Wold-style-cast>")
+        owl_warnings(owl-serial)
     endif()
     # Every owl::serial header compiled on its own, with the warnings: only
     # when this is the project being built.
     if(PROJECT_IS_TOP_LEVEL)
         add_library(owl-serial-headers OBJECT src/serial/headers.cpp)
         target_link_libraries(owl-serial-headers PRIVATE owl-serial)
-        target_compile_options(owl-serial-headers PRIVATE
-            "$<$<CXX_COMPILER_ID:Clang,AppleClang,GNU>:${owl_log_warnings}>")
+        owl_warnings(owl-serial-headers)
     endif()
 endif()
 

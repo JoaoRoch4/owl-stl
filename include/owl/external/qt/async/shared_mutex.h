@@ -8,6 +8,7 @@
 #include <QThread>
 
 #include "owl/async/shared_mutex.h"
+#include "owl/attributes.h"
 
 namespace owl::async {
 
@@ -18,7 +19,7 @@ class OWL_CAPABILITY("shared_mutex")
  public:
   shared_mutex() = default;
   /** name (a literal) tells this lock from others in the watchdog's lines. */
-  explicit shared_mutex(const char* name) : name_(name) {}
+  explicit shared_mutex(const char* name OWL_LIFETIMEBOUND) : name_(name) {}
 
   void lock() OWL_ACQUIRE() {
     if (tryLockForWrite()) return;

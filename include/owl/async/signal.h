@@ -13,11 +13,12 @@
 #include <array>
 #include <condition_variable>
 #include <cstddef>
-#include <mutex>
 #include <tuple>
 #include <type_traits>
 #include <utility>
 
+#include "owl/async/plainmutex.h"
+#include "owl/async/threadsafety.h"
 #include "owl/async/worker.h"
 #include "owl/hdelegate.h"
 
@@ -63,7 +64,7 @@ class signal<void(Args...), Capacity> {
    */
   [[nodiscard]] bool connect(Slot slot, async::Worker* worker = nullptr) {
     if (!slot) return false;
-    const std::scoped_lock lock(mutex_);
+    const detail::plain_lock lock(mutex_);
     if (count_ == Capacity) return false;
     connections_[count_++] = Connection{slot, worker};
     return true;
@@ -94,7 +95,7 @@ class signal<void(Args...), Capacity> {
   bool disconnect(const Slot& slot) {
     async::Worker* worker = nullptr;
     {
-      std::unique_lock lock(mutex_);
+      detail::plain_lock lock(mutex_);
       const auto end = connections_.begin() + count_;
       const auto found =
           std::ranges::find(connections_.begin(), end, slot, &Connection::slot);
@@ -105,7 +106,8 @@ class signal<void(Args...), Capacity> {
       // Says on other threads may hold a copy with the slot: they post or
       // call it before they end.
       const std::size_t own = Frame::depth(this);
-      said_.wait(lock, [this, own] { return saying_ == own; });
+      said_.wait(lock.native(),
+                 [this, own]() OWL_REQUIRES(mutex_) { return saying_ == own; });
     }
     if (worker != nullptr) worker->flush();
     return true;
@@ -128,7 +130,7 @@ class signal<void(Args...), Capacity> {
     std::array<Connection, Capacity> now;
     std::size_t count = 0;
     {
-      const std::scoped_lock lock(mutex_);
+      const detail::plain_lock lock(mutex_);
       now = connections_;
       count = count_;
       ++saying_;
@@ -146,7 +148,7 @@ class signal<void(Args...), Capacity> {
           });
     }
     {
-      const std::scoped_lock lock(mutex_);
+      const detail::plain_lock lock(mutex_);
       --saying_;
     }
     said_.notify_all();
@@ -157,7 +159,7 @@ class signal<void(Args...), Capacity> {
 
   /** Whether slot is connected. */
   [[nodiscard]] bool connected(const Slot& slot) const {
-    const std::scoped_lock lock(mutex_);
+    const detail::plain_lock lock(mutex_);
     return std::ranges::contains(connections_.begin(),
                                  connections_.begin() + count_, slot,
                                  &Connection::slot);
@@ -165,7 +167,7 @@ class signal<void(Args...), Capacity> {
 
   /** How many slots are connected. */
   [[nodiscard]] std::size_t size() const {
-    const std::scoped_lock lock(mutex_);
+    const detail::plain_lock lock(mutex_);
     return count_;
   }
 
@@ -209,11 +211,12 @@ class signal<void(Args...), Capacity> {
     const Frame* outer_;
   };
 
-  mutable std::mutex mutex_;
+  mutable detail::plain_mutex mutex_;
   mutable std::condition_variable said_;
-  std::array<Connection, Capacity> connections_{};  // Under mutex_.
-  std::size_t count_ = 0;                           // Under mutex_.
-  mutable std::size_t saying_ = 0;  // Under mutex_: says under way.
+  std::array<Connection, Capacity> connections_ OWL_GUARDED_BY(mutex_){};
+  std::size_t count_ OWL_GUARDED_BY(mutex_) = 0;
+  /** Says under way. */
+  mutable std::size_t saying_ OWL_GUARDED_BY(mutex_) = 0;
 };
 
 }  // namespace owl::async

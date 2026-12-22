@@ -4,10 +4,12 @@
 
 #include <chrono>
 #include <cstdint>
-#include <mutex>
 #include <stop_token>
 #include <unordered_map>
 #include <utility>
+
+#include "owl/async/plainmutex.h"
+#include "owl/async/registry.h"
 
 namespace owl::async {
 
@@ -34,14 +36,14 @@ void Watchdog::stop() {
 
 void Watchdog::run(const std::stop_token& stop) {
   using Clock = std::chrono::steady_clock;
-  std::unique_lock lock(mutex_);
+  detail::plain_lock lock(mutex_);
   while (!stop.stop_requested()) {
     if (stalled_.empty() && !detail::any_busy()) {
       detail::wait_for_work(stop);
       continue;
     }
     const Clock::time_point before = Clock::now();
-    wake_.wait_for(lock, stop, period_, [] { return false; });
+    wake_.wait_for(lock.native(), stop, period_, [] { return false; });
     if (stop.stop_requested()) return;
     const auto late = std::chrono::duration_cast<std::chrono::milliseconds>(
                           Clock::now() - before) -

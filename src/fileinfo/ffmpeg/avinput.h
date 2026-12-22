@@ -24,6 +24,7 @@ extern "C" {
 #include <string_view>
 #include <vector>
 
+#include "owl/attributes.h"
 #include "owl/fileinfo/present.h"
 #include "owl/fileinfo/source.h"
 
@@ -46,7 +47,9 @@ class Input {
   [[nodiscard]] bool open() const { return context_ != nullptr; }
 
   /** The format context; only when open(). */
-  [[nodiscard]] const AVFormatContext& context() const { return *context_; }
+  [[nodiscard]] const AVFormatContext& context() const OWL_LIFETIMEBOUND {
+    return *context_;
+  }
 
   /** The context's streams, in the container's order. */
   [[nodiscard]] std::vector<const AVStream*> streams() const;
@@ -55,7 +58,7 @@ class Input {
    * The input's main stream of type, past cover pictures (an mp3's or an
    * mp4's attached picture is a "video" stream, but not the video).
    */
-  [[nodiscard]] const AVStream* best(AVMediaType type) const;
+  [[nodiscard]] const AVStream* best(AVMediaType type) const OWL_LIFETIMEBOUND;
 
   /** av_guess_sample_aspect_ratio() of one of this input's streams. */
   [[nodiscard]] AVRational sampleAspect(const AVStream& stream) const;
@@ -68,7 +71,7 @@ class Input {
    * The context's own (non-const) stream of stream's index: FFmpeg's
    * guessing functions take non-const pointers but only read them.
    */
-  [[nodiscard]] AVStream* own(const AVStream& stream) const;
+  [[nodiscard]] AVStream* own(const AVStream& stream) const OWL_LIFETIMEBOUND;
 
   struct Closer {
     void operator()(AVFormatContext* context) const;

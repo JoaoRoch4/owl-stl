@@ -10,6 +10,8 @@
 #include <memory>
 #include <string>
 
+#include "owl/attributes.h"
+
 namespace owl::image {
 
 /** A width and a height, in pixels. */
@@ -46,10 +48,10 @@ struct Pixels {
   static Pixels make(Size size);
 
   [[nodiscard]] bool empty() const { return !data || size.empty(); }
-  [[nodiscard]] std::byte* row(int y) {
+  [[nodiscard]] std::byte* row(int y) OWL_LIFETIMEBOUND {
     return data.get() + static_cast<std::size_t>(y) * stride;
   }
-  [[nodiscard]] const std::byte* row(int y) const {
+  [[nodiscard]] const std::byte* row(int y) const OWL_LIFETIMEBOUND {
     return data.get() + static_cast<std::size_t>(y) * stride;
   }
 };

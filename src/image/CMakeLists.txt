@@ -75,5 +75,6 @@ target_link_directories(owl-image PUBLIC ${OWL_JXL_STATIC_LIBRARY_DIRS})
 # app's build too: decoding is where the viewer spends its time. The
 # warnings are owl's own, wherever it is built.
 target_compile_options(owl-image PRIVATE
-    "$<$<AND:$<NOT:$<CONFIG:Debug>>,$<CXX_COMPILER_ID:Clang,AppleClang,GNU>>:-O3;-fno-function-sections;-fno-data-sections>"
-    "$<$<CXX_COMPILER_ID:Clang,AppleClang,GNU>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wsign-conversion;-Wold-style-cast;-Wnon-virtual-dtor>")
+    "$<$<AND:$<NOT:$<CONFIG:Debug>>,$<CXX_COMPILER_ID:Clang,AppleClang,GNU>>:-O3;-fno-function-sections;-fno-data-sections>")
+include(${owl_image_root}/cmake/owlwarnings.cmake)
+owl_warnings(owl-image)

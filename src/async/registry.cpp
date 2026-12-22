@@ -30,6 +30,9 @@
 #include <bit>
 #endif
 
+#include "owl/async/plainmutex.h"
+#include "owl/async/threadsafety.h"
+
 namespace owl::async {
 
 namespace {
@@ -67,12 +70,15 @@ struct Entry {
   const std::int64_t id;
   const std::stop_token stop;
   const Clock::time_point started = Clock::now();
-  std::mutex mutex;  // The rest is under it.
-  bool busy = false;
-  Work work;
-  Clock::time_point since;  // When the work began.
-  Clock::time_point beat;   // Its last heartbeat, or since.
-  std::uint64_t count = 0;  // ThreadInfo::work.
+  plain_mutex mutex;
+  bool busy OWL_GUARDED_BY(mutex) = false;
+  Work work OWL_GUARDED_BY(mutex);
+  /** When the work began. */
+  Clock::time_point since OWL_GUARDED_BY(mutex);
+  /** Its last heartbeat, or since. */
+  Clock::time_point beat OWL_GUARDED_BY(mutex);
+  /** ThreadInfo::work. */
+  std::uint64_t count OWL_GUARDED_BY(mutex) = 0;
 };
 
 }  // namespace detail
@@ -81,15 +87,15 @@ namespace {
 
 /** The process's threads. Never destroyed: a thread may end after main(). */
 struct Registry {
-  std::mutex mutex;  // Of entries and next_key.
-  std::vector<std::shared_ptr<detail::Entry>> entries;
-  std::uint64_t next_key = 1;
+  detail::plain_mutex mutex;
+  std::vector<std::shared_ptr<detail::Entry>> entries OWL_GUARDED_BY(mutex);
+  std::uint64_t next_key OWL_GUARDED_BY(mutex) = 1;
   // A watchdog that found every thread idle sleeps on wake; the next thread
   // to turn busy wakes it. While one is awake, a Busy only reads resting.
   std::atomic<bool> resting = false;
-  std::mutex wake_mutex;
+  detail::plain_mutex wake_mutex;
   std::condition_variable_any wake;
-  std::uint64_t wakes = 0;  // Under wake_mutex.
+  std::uint64_t wakes OWL_GUARDED_BY(wake_mutex) = 0;
 };
 
 Registry& registry() {
@@ -104,13 +110,13 @@ thread_local detail::Entry* t_entry = nullptr;
 
 std::vector<std::shared_ptr<detail::Entry>> entries() {
   Registry& all = registry();
-  const std::scoped_lock lock(all.mutex);
+  const detail::plain_lock lock(all.mutex);
   return all.entries;
 }
 
 void set_busy(detail::Entry& entry, const detail::Work& work) {
   {
-    const std::scoped_lock lock(entry.mutex);
+    const detail::plain_lock lock(entry.mutex);
     entry.busy = true;
     entry.work = work;
     entry.since = Clock::now();
@@ -123,7 +129,7 @@ void set_busy(detail::Entry& entry, const detail::Work& work) {
 }
 
 void set_idle(detail::Entry& entry) {
-  const std::scoped_lock lock(entry.mutex);
+  const detail::plain_lock lock(entry.mutex);
   entry.busy = false;
 }
 
@@ -137,7 +143,7 @@ std::string_view kind_name(Kind kind) {
 
 void heartbeat() {
   if (t_entry == nullptr) return;
-  const std::scoped_lock lock(t_entry->mutex);
+  const detail::plain_lock lock(t_entry->mutex);
   t_entry->beat = Clock::now();
   ++t_entry->count;
 }
@@ -163,7 +169,7 @@ bool sleep_for(milliseconds time) {
 std::vector<ThreadInfo> threads() {
   std::vector<ThreadInfo> found;
   for (const std::shared_ptr<detail::Entry>& entry : entries()) {
-    const std::scoped_lock lock(entry->mutex);
+    const detail::plain_lock lock(entry->mutex);
     // Read under the lock: a work begun after it would look negative.
     const Clock::time_point now = Clock::now();
     ThreadInfo info{.key = entry->key,
@@ -197,18 +203,21 @@ Entry* current() { return t_entry; }
 
 bool any_busy() {
   return std::ranges::any_of(entries(), [](const auto& entry) {
-    const std::scoped_lock lock(entry->mutex);
+    const detail::plain_lock lock(entry->mutex);
     return entry->busy;
   });
 }
 
 void wait_for_work(const std::stop_token& stop) {
   Registry& all = registry();
-  std::unique_lock lock(all.wake_mutex);
+  plain_lock lock(all.wake_mutex);
   const std::uint64_t before = all.wakes;
   all.resting = true;
   if (!any_busy()) {
-    all.wake.wait(lock, stop, [&all, before] { return all.wakes != before; });
+    all.wake.wait(lock.native(), stop,
+                  [&all, before]() OWL_REQUIRES(all.wake_mutex) {
+                    return all.wakes != before;
+                  });
   }
   all.resting = false;
 }
@@ -216,7 +225,7 @@ void wait_for_work(const std::stop_token& stop) {
 void wake_watchdogs() {
   Registry& all = registry();
   {
-    const std::scoped_lock lock(all.wake_mutex);
+    const plain_lock lock(all.wake_mutex);
     ++all.wakes;
   }
   all.wake.notify_all();
@@ -224,7 +233,7 @@ void wake_watchdogs() {
 
 void forgive(milliseconds by) {
   for (const std::shared_ptr<Entry>& entry : entries()) {
-    const std::scoped_lock lock(entry->mutex);
+    const detail::plain_lock lock(entry->mutex);
     entry->since = std::min(entry->since + by, Clock::now());
     entry->beat = std::min(entry->beat + by, Clock::now());
   }
@@ -264,7 +273,7 @@ void name_this_thread(std::string_view name) {
 Member::Member(std::string_view name, Kind kind, std::stop_token stop) {
   if (t_entry != nullptr) return;
   Registry& all = registry();
-  const std::scoped_lock lock(all.mutex);
+  const detail::plain_lock lock(all.mutex);
   entry_ = std::make_shared<detail::Entry>(name, kind, all.next_key++,
                                            std::move(stop));
   all.entries.push_back(entry_);
@@ -275,7 +284,7 @@ Member::~Member() {
   if (!entry_) return;
   t_entry = nullptr;
   Registry& all = registry();
-  const std::scoped_lock lock(all.mutex);
+  const detail::plain_lock lock(all.mutex);
   std::erase(all.entries, entry_);
 }
 
@@ -293,7 +302,7 @@ Busy::Busy(std::string_view what, milliseconds limit) {
     detail::name_this_thread(what);
   }
   {
-    const std::scoped_lock lock(t_entry->mutex);
+    const detail::plain_lock lock(t_entry->mutex);
     nested_ = t_entry->busy;
     if (nested_) outer_ = t_entry->work;
   }

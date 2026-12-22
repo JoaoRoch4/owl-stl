@@ -10,7 +10,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <format>
-#include <mutex>
 #include <source_location>
 #include <string_view>
 
@@ -82,7 +81,7 @@ void Logger::set_colors(Colors colors) {
 }
 
 void Logger::set_sink(Sink sink) {
-  const std::scoped_lock lock(mutex_);
+  const owl::async::detail::plain_lock lock(mutex_);
   sink_ = sink;
 }
 
@@ -93,7 +92,7 @@ void Logger::deliver(Level level, std::string_view message,
                       .where = where,
                       .time = std::chrono::system_clock::now(),
                       .colors = colors()};
-  const std::scoped_lock lock(mutex_);
+  const owl::async::detail::plain_lock lock(mutex_);
   if (sink_) sink_(record);
 }
 

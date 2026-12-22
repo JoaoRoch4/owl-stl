@@ -3,6 +3,7 @@
 #ifndef OWL_FILEINFO_VIDEO_VIDEOINFOWINDOWMODEL_H
 #define OWL_FILEINFO_VIDEO_VIDEOINFOWINDOWMODEL_H
 
+#include "owl/attributes.h"
 #include "owl/fileinfo/mediainfowindowmodel.h"
 #include "owl/fileinfo/video/videoinfo.h"
 
@@ -95,7 +96,9 @@ class VideoInfoWindowModel : public MediaInfoWindowModel {
   void ShowContainerSectionIfHave();
 
  protected:
-  [[nodiscard]] const VideoInfoData& video() const { return video_; }
+  [[nodiscard]] const VideoInfoData& video() const OWL_LIFETIMEBOUND {
+    return video_;
+  }
 
  private:
   VideoInfoData video_;

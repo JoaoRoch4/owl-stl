@@ -11,12 +11,13 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
-#include <mutex>
 #include <stop_token>
 #include <unordered_map>
 
+#include "owl/async/plainmutex.h"
 #include "owl/async/registry.h"
 #include "owl/async/thread.h"
+#include "owl/async/threadsafety.h"
 #include "owl/hdelegate.h"
 
 namespace owl::async {
@@ -51,16 +52,17 @@ class Watchdog {
   Watchdog& operator=(const Watchdog&) = delete;
 
   /** Ends it, for good. */
-  void stop();
+  void stop() OWL_EXCLUDES(mutex_);
 
  private:
-  void run(const std::stop_token& stop);
-  void look();
+  void run(const std::stop_token& stop) OWL_EXCLUDES(mutex_);
+  void look() OWL_REQUIRES(mutex_);
 
   const Listener listener_;
   const std::chrono::milliseconds period_;
-  std::unordered_map<std::uint64_t, ThreadInfo> stalled_;  // By key.
-  std::mutex mutex_;
+  detail::plain_mutex mutex_;
+  /** By key. */
+  std::unordered_map<std::uint64_t, ThreadInfo> stalled_ OWL_GUARDED_BY(mutex_);
   std::condition_variable_any wake_;
   owl::async::thread<std::jthread> thread_;  // Last: it uses the rest.
 };

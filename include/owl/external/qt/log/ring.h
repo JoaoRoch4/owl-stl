@@ -7,8 +7,10 @@
 
 #include <QList>
 #include <QtGlobal>
-#include <mutex>
 
+#include "owl/async/plainmutex.h"
+#include "owl/async/threadsafety.h"
+#include "owl/attributes.h"
 #include "owl/external/qt/log/logger.h"
 #include "owl/hdelegate.h"
 
@@ -45,14 +47,16 @@ class Ring {
   void set_notify(HDelegate<void()> notify);
 
   /** The sink to give the logger (or a Fanout). */
-  [[nodiscard]] Sink sink() { return Sink::bind<&Ring::add>(*this); }
+  [[nodiscard]] Sink sink() OWL_LIFETIMEBOUND {
+    return Sink::bind<&Ring::add>(*this);
+  }
 
  private:
   const qsizetype capacity_;
-  mutable std::mutex mutex_;
-  QList<Line> lines_;         // Under mutex_.
-  qint64 last_ = 0;           // Under mutex_.
-  HDelegate<void()> notify_;  // Under mutex_.
+  mutable owl::async::detail::plain_mutex mutex_;
+  QList<Line> lines_ OWL_GUARDED_BY(mutex_);
+  qint64 last_ OWL_GUARDED_BY(mutex_) = 0;
+  HDelegate<void()> notify_ OWL_GUARDED_BY(mutex_);
 };
 
 }  // namespace owl::external::qt::log

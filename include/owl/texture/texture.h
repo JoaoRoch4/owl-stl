@@ -15,6 +15,7 @@
 #include <string>
 #include <vector>
 
+#include "owl/attributes.h"
 #include "owl/image/image.h"
 
 namespace owl::texture {
@@ -76,7 +77,9 @@ class KtxTex {
   KtxTex(Gpu format, std::vector<Level> levels);
 
   [[nodiscard]] Gpu format() const { return format_; }
-  [[nodiscard]] std::span<const Level> levels() const { return levels_; }
+  [[nodiscard]] std::span<const Level> levels() const OWL_LIFETIMEBOUND {
+    return levels_;
+  }
   /** The largest level's size. */
   [[nodiscard]] std::uint32_t width() const;
   [[nodiscard]] std::uint32_t height() const;
@@ -127,7 +130,9 @@ class KtxImg {
   /** The base level's size, from the header. */
   [[nodiscard]] owl::image::Size size() const { return size_; }
   /** The file, to write to the disk. */
-  [[nodiscard]] std::span<const std::byte> bytes() const { return bytes_; }
+  [[nodiscard]] std::span<const std::byte> bytes() const OWL_LIFETIMEBOUND {
+    return bytes_;
+  }
 
   /**
    * The levels as format, from the smallest whose longer side is at least

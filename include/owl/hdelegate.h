@@ -19,6 +19,8 @@
 #include <utility>
 #include <variant>
 
+#include "owl/attributes.h"
+
 namespace owl {
 
 /** A call of the function type Signature (`void(int)`): see the one below. */
@@ -85,7 +87,7 @@ class HDelegate<R(Args...)> {
   /** Method (`&Class::member`) on object, kept by its address. */
   template <auto Method, typename C>
     requires std::is_invocable_r_v<R, decltype(Method), C&, Args...>
-  static constexpr HDelegate bind(C& object) {
+  static constexpr HDelegate bind(C& object OWL_LIFETIMEBOUND) {
     return HDelegate(
         Target(std::in_place_type<Address<C>>, std::addressof(object)),
         &call_member<Method, C>);
@@ -97,7 +99,7 @@ class HDelegate<R(Args...)> {
   /** callable (a lambda with captures, a functor), kept by its address. */
   template <typename F>
     requires std::is_invocable_r_v<R, F&, Args...>
-  static constexpr HDelegate ref(F& callable) {
+  static constexpr HDelegate ref(F& callable OWL_LIFETIMEBOUND) {
     return HDelegate(
         Target(std::in_place_type<Address<F>>, std::addressof(callable)),
         &call_ref<F>);

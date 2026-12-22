@@ -16,13 +16,14 @@
 #include <cstddef>
 #include <exception>
 #include <format>
-#include <mutex>
 #include <optional>
 #include <source_location>
 #include <string_view>
 #include <type_traits>
 #include <utility>
 
+#include "owl/async/plainmutex.h"
+#include "owl/async/threadsafety.h"
 #include "owl/external/qt/log/category.h"
 #include "owl/external/qt/log/format.h"
 #include "owl/hdelegate.h"
@@ -97,7 +98,7 @@ class Logger {
   }
 
   /** Where the records go; an empty sink drops them. */
-  void set_sink(Sink sink);
+  void set_sink(Sink sink) OWL_EXCLUDES(mutex_);
 
   /** Whether a line of category at level would be written. */
   [[nodiscard]] bool wants(const Category& category,
@@ -181,13 +182,14 @@ class Logger {
   }
 
   void deliver(std::string_view category, owl::log::Level level,
-               QString message, std::source_location where) const;
+               QString message, std::source_location where) const
+      OWL_EXCLUDES(mutex_);
 
   owl::log::Build build_;
   std::atomic<bool> enabled_{true};
   std::atomic<owl::log::Level> level_;
-  mutable std::mutex mutex_;
-  Sink sink_;  // Under mutex_.
+  mutable owl::async::detail::plain_mutex mutex_;
+  Sink sink_ OWL_GUARDED_BY(mutex_);
 };
 
 }  // namespace owl::external::qt::log

@@ -62,11 +62,10 @@ target_compile_definitions(owl-fileinfo PUBLIC
 
 # The user's flags for this code (PROMPT_CLAUDE_CODE.md), and -Werror=undef:
 # a misspelt #if OWL_FFMEPG stops the build instead of dropping its block.
-set(owl_fileinfo_warnings
-    -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wold-style-cast
-    -Wnon-virtual-dtor -Werror=undef)
+include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/owlwarnings.cmake)
+owl_warnings(owl-fileinfo)
 target_compile_options(owl-fileinfo PRIVATE
-    "$<$<CXX_COMPILER_ID:Clang,AppleClang,GNU>:${owl_fileinfo_warnings}>")
+    "$<$<CXX_COMPILER_ID:Clang,AppleClang,GNU>:-Werror=undef>")
 
 if(OWL_FFMPEG)
     # By pkg-config, and only the three parts this reads with: vcpkg's
