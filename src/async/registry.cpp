@@ -22,6 +22,12 @@
 #include <sys/prctl.h>
 #include <sys/syscall.h>
 #include <unistd.h>
+#elif defined(__APPLE__)
+#include <pthread.h>
+#elif defined(_WIN32)
+#include <windows.h>
+
+#include <bit>
 #endif
 
 namespace owl::async {
@@ -64,7 +70,8 @@ struct Entry {
   std::mutex mutex;  // The rest is under it.
   bool busy = false;
   Work work;
-  Clock::time_point since;  // When the work began, or last beat.
+  Clock::time_point since;  // When the work began.
+  Clock::time_point beat;   // Its last heartbeat, or since.
   std::uint64_t count = 0;  // ThreadInfo::work.
 };
 
@@ -90,6 +97,9 @@ Registry& registry() {
   return *kept;
 }
 
+/** What every name ends in, to tell our threads from the libraries'. */
+constexpr std::string_view kMark = "-owl";
+
 thread_local detail::Entry* t_entry = nullptr;
 
 std::vector<std::shared_ptr<detail::Entry>> entries() {
@@ -104,6 +114,7 @@ void set_busy(detail::Entry& entry, const detail::Work& work) {
     entry.busy = true;
     entry.work = work;
     entry.since = Clock::now();
+    entry.beat = entry.since;
     ++entry.count;
   }
   // After the entry: a watchdog about to rest sets resting before it looks
@@ -122,6 +133,13 @@ std::string_view kind_name(Kind kind) {
   constexpr auto kNames =
       std::to_array<std::string_view>({"loop", "jthread", "qthread", "pool"});
   return kNames.at(static_cast<std::size_t>(kind));
+}
+
+void heartbeat() {
+  if (t_entry == nullptr) return;
+  const std::scoped_lock lock(t_entry->mutex);
+  t_entry->beat = Clock::now();
+  ++t_entry->count;
 }
 
 bool asked_to_die() {
@@ -146,6 +164,7 @@ std::vector<ThreadInfo> threads() {
     if (entry->busy) {
       info.what = entry->work.what();
       info.working = duration_cast<milliseconds>(now - entry->since);
+      info.silent = duration_cast<milliseconds>(now - entry->beat);
       info.limit = entry->work.limit;
     }
     found.push_back(std::move(info));
@@ -193,16 +212,36 @@ void forgive(milliseconds by) {
   for (const std::shared_ptr<Entry>& entry : entries()) {
     const std::scoped_lock lock(entry->mutex);
     entry->since = std::min(entry->since + by, Clock::now());
+    entry->beat = std::min(entry->beat + by, Clock::now());
   }
 }
 
-void name_this_thread(std::string_view name) {
+std::string system_name(std::string_view name) {
 #if defined(__linux__)
+  // The system keeps 15 characters: the name gives way, never the mark.
+  name = name.substr(0, 15 - kMark.size());
+#endif
+  std::string shown(name);
+  std::ranges::replace(shown, ' ', '-');
+  return shown.append(kMark);
+}
+
+void name_this_thread(std::string_view name) {
+  const std::string shown = system_name(name);
+#if defined(__linux__)
+  // The first thread's name is the process's (ps, pkill): left alone.
+  if (syscall(SYS_gettid) == getpid()) return;
   // prctl and not pthread_setname_np, which older Android headers hide.
-  const std::string shown(name.substr(0, 15));
   prctl(PR_SET_NAME, shown.c_str(), 0, 0, 0);
-#else
-  static_cast<void>(name);
+#elif defined(__APPLE__)
+  pthread_setname_np(shown.c_str());
+#elif defined(_WIN32)
+  // By its address: MinGW's headers don't have it.
+  using SetDescription = HRESULT(WINAPI*)(HANDLE, PCWSTR);
+  const auto set = std::bit_cast<SetDescription>(GetProcAddress(
+      GetModuleHandleW(L"kernel32.dll"), "SetThreadDescription"));
+  const std::wstring wide(shown.begin(), shown.end());
+  if (set != nullptr) set(GetCurrentThread(), wide.c_str());
 #endif
 }
 
@@ -235,7 +274,10 @@ void Member::end() {
 }
 
 Busy::Busy(std::string_view what, milliseconds limit) {
-  if (t_entry == nullptr) guest_.emplace(what, Kind::kPool);
+  if (t_entry == nullptr) {
+    guest_.emplace(what, Kind::kPool);
+    detail::name_this_thread(what);
+  }
   {
     const std::scoped_lock lock(t_entry->mutex);
     nested_ = t_entry->busy;
@@ -250,12 +292,7 @@ Busy::~Busy() {
   } else {
     set_idle(*t_entry);
   }
-}
-
-void Busy::beat() {
-  const std::scoped_lock lock(t_entry->mutex);
-  t_entry->since = Clock::now();
-  ++t_entry->count;
+  if (guest_) detail::name_this_thread("pool");
 }
 
 }  // namespace owl::async

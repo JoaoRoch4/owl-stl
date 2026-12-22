@@ -15,8 +15,8 @@
 namespace owl::async {
 
 thread<QThread>::thread(std::string_view name) : name_(name) {
-  // What Qt names the system's thread after.
-  setObjectName(QString::fromStdString(name_));
+  // What Qt names the system's thread after, and its own messages say.
+  setObjectName(QString::fromStdString(detail::system_name(name_)));
 }
 
 void thread<QThread>::start(Priority priority) {

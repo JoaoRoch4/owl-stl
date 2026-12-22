@@ -96,9 +96,9 @@ void LogThread::run(const std::stop_token& stop) {
     batch.swap(queue_);
     lock.unlock();
     {
-      owl::async::Busy busy("log");
+      const owl::async::Busy busy("log");
       for (const Record& record : batch) {
-        busy.beat();
+        owl::async::heartbeat();
         target_(record);
       }
     }

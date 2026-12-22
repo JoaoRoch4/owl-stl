@@ -50,7 +50,8 @@ struct ThreadInfo {
   bool asked = false; /**< Asked to die (thread<T>::ask_to_die()). */
   bool busy = false;
   std::string what;                     /**< The work, while busy. */
-  std::chrono::milliseconds working{0}; /**< Since it began, or last beat. */
+  std::chrono::milliseconds working{0}; /**< Since it began. */
+  std::chrono::milliseconds silent{0};  /**< Since its last heartbeat. */
   std::chrono::milliseconds limit{0};   /**< The work's. */
   std::uint64_t work = 0; /**< Counts its pieces of work: another number is
                              another piece, or a beat. */
@@ -63,6 +64,15 @@ struct ThreadInfo {
  * GUI's, a pool's).
  */
 [[nodiscard]] bool asked_to_die();
+
+/**
+ * The calling thread is alive and getting on with its work: the work's limit
+ * counts from now again (the user, 2026-12-22: "E o heartbeat"). Long work
+ * calls it at each step (a file, a frame), so its limit is a step's and not
+ * the whole's. Cheap: a lock nobody else wants. Nothing on a thread that
+ * isn't registered. An idle thread beats for nobody.
+ */
+void heartbeat();
 
 /** Every registered thread, the oldest first. */
 [[nodiscard]] std::vector<ThreadInfo> threads();
@@ -98,7 +108,15 @@ void wake_watchdogs();
 /** Moves every work's start later by `by`: the process was frozen. */
 void forgive(std::chrono::milliseconds by);
 
-/** Names the calling thread for the system (15 characters on Linux). */
+/**
+ * The name a debugger, perf and top show for a thread: name-owl (the user,
+ * 2026-12-22: "seria bom as threads terem nomes também … senão fica aquele
+ * monte de x1009"), with - for spaces, and on Linux name cut so that the
+ * whole fits its 15 characters. A pool's thread has its work's.
+ */
+[[nodiscard]] std::string system_name(std::string_view name);
+/** Names the calling thread so; not the program's first one, whose name is
+ * the process's. */
 void name_this_thread(std::string_view name);
 
 }  // namespace detail
@@ -116,7 +134,7 @@ class Member {
   Member(const Member&) = delete;
   Member& operator=(const Member&) = delete;
 
-  /** The thread is at what, from now; again, a beat. */
+  /** The thread is at what, from now. */
   void begin(std::string_view what, std::chrono::milliseconds limit);
   /** The thread has nothing to do. */
   void end();
@@ -127,9 +145,9 @@ class Member {
 
 /**
  * The calling thread is at what until the end of the scope; the watchdog
- * speaks if that passes limit. Inside another Busy it covers it, and the
- * outer one's time starts again after it. On a thread that isn't in the
- * registry (a pool's), it is a member of kind kPool while this lasts.
+ * speaks if limit goes by with no heartbeat(). Inside another Busy it covers
+ * it, and the outer one's time starts again after it. On a thread that isn't in
+ * the registry (a pool's), it is a member of kind kPool while this lasts.
  */
 class Busy {
  public:
@@ -138,9 +156,6 @@ class Busy {
   ~Busy();
   Busy(const Busy&) = delete;
   Busy& operator=(const Busy&) = delete;
-
-  /** Progress: the limit counts from now again. */
-  void beat();
 
  private:
   std::optional<Member> guest_;  // The pool's thread, registered for this.

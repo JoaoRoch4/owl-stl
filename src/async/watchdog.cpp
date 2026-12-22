@@ -57,7 +57,7 @@ void Watchdog::look() {
     const auto known = stalled_.find(now.key);
     const bool same =
         known != stalled_.end() && now.busy && known->second.work == now.work;
-    if (!same && (!now.busy || now.working < now.limit)) continue;
+    if (!same && (!now.busy || now.silent < now.limit)) continue;
     if (!same) listener_({.what = Report::What::kStalled, .thread = now});
     still.emplace(now.key, std::move(now));
   }

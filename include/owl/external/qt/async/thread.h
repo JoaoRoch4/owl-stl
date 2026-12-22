@@ -8,7 +8,6 @@
 
 #include <QAbstractEventDispatcher>
 #include <QObject>
-#include <QString>
 #include <QThread>
 #include <QThreadPool>
 #include <chrono>

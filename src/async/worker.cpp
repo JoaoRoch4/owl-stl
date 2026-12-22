@@ -97,9 +97,9 @@ void Worker::run(const std::stop_token& stop) {
     lock.unlock();
     const std::uint64_t count = batch.size();
     {
-      owl::async::Busy busy(name_);
+      const owl::async::Busy busy(name_);
       for (Task& task : batch) {
-        busy.beat();
+        owl::async::heartbeat();
         task();
       }
       batch.clear();  // The captures are freed here, on the worker.
