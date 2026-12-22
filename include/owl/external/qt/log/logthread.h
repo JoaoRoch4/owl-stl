@@ -46,9 +46,8 @@ class LogThread {
    * by itself). A log that writes in bursts frees the idle thread between
    * them; a steady one keeps a single thread.
    */
-  explicit LogThread(Sink target, std::chrono::milliseconds linger = kLinger)
-      : target_(target), linger_(linger) {}
-  ~LogThread() { close(); }
+  explicit LogThread(Sink target, std::chrono::milliseconds linger = kLinger);
+  ~LogThread();
   LogThread(const LogThread&) = delete;
   LogThread& operator=(const LogThread&) = delete;
 
@@ -56,10 +55,7 @@ class LogThread {
   [[nodiscard]] Sink sink() { return Sink::bind<&LogThread::push>(*this); }
 
   /** Whether the thread runs (one that ended idle doesn't). */
-  [[nodiscard]] bool running() const {
-    const std::scoped_lock lock(mutex_);
-    return thread_.joinable() && !idle_ended_;
-  }
+  [[nodiscard]] bool running() const;
 
   /** How long an idle thread waits for a line before it ends. */
   [[nodiscard]] std::chrono::milliseconds linger() const { return linger_; }
@@ -68,111 +64,26 @@ class LogThread {
    * Delivers what is queued and ends the thread (the log switched off); a
    * line after it starts the thread again.
    */
-  void stop() { end(false); }
+  void stop();
 
   /**
    * As stop(), for good (the program's end): a line after it is delivered
    * on the thread that logged it.
    */
-  void close() { end(true); }
+  void close();
 
   /**
    * Until every line queued so far is delivered; at once on the log's own
    * thread (a fatal message there), which would wait for itself.
    */
-  void flush() {
-    std::unique_lock lock(mutex_);
-    if (thread_.get_id() == std::this_thread::get_id()) return;
-    const std::uint64_t target = added_;
-    done_.wait(lock, [this, target] {
-      return delivered_ >= target || !thread_.joinable() || idle_ended_;
-    });
-  }
+  void flush();
 
  private:
-  void push(const Record& record) {
-    bool wake = false;
-    bool direct = false;
-    std::jthread ended;  // One that ended idle: joined here, off the lock.
-    {
-      const std::scoped_lock lock(mutex_);
-      direct = closed_;
-      if (!direct) {
-        // Woken only when the queue was empty: with lines in it, the thread
-        // is at work and takes the new one with them (one wake per batch,
-        // not per line).
-        wake = queue_.empty();
-        queue_.push_back(record);
-        ++added_;
-        if (idle_ended_) {
-          ended = std::move(thread_);
-          idle_ended_ = false;
-        }
-        if (!thread_.joinable()) {
-          thread_ = std::jthread([this](std::stop_token stop) { run(stop); });
-          wake = false;  // A new thread looks at the queue first.
-        }
-      }
-    }
-    if (direct) {
-      target_(record);
-      return;
-    }
-    if (wake) wake_.notify_one();
-  }
+  void push(const Record& record);
 
-  void run(const std::stop_token& stop) {
-    // A line logged from here (a sink that fails) would come back to this
-    // queue: the logger drops it (see in_sink()).
-    detail::in_sink() = true;
-    std::unique_lock lock(mutex_);
-    const auto has_lines = [this] { return !queue_.empty(); };
-    while (true) {
-      const bool woken =
-          linger_ == kKeep ? wake_.wait(lock, stop, has_lines)
-                           : wake_.wait_for(lock, stop, linger_, has_lines);
-      if (!woken) {
-        if (stop.stop_requested()) break;
-        // Delivered and idle for linger_: the thread ends, and the next
-        // line joins it and starts another. Under the lock, so a line
-        // logged now sees idle_ended_ and is never left for a thread that
-        // has gone.
-        idle_ended_ = true;
-        done_.notify_all();
-        break;
-      }
-      std::deque<Record> batch;
-      batch.swap(queue_);
-      lock.unlock();
-      for (const Record& record : batch) target_(record);
-      lock.lock();
-      delivered_ += batch.size();
-      done_.notify_all();
-      if (stop.stop_requested() && queue_.empty()) break;
-    }
-  }
+  void run(const std::stop_token& stop);
 
-  void end(bool for_good) {
-    std::jthread thread;
-    {
-      const std::scoped_lock lock(mutex_);
-      if (for_good) closed_ = true;
-      thread = std::move(thread_);
-      idle_ended_ = false;
-    }
-    // The thread takes the lines queued before it saw the request.
-    thread.request_stop();
-    if (thread.joinable()) thread.join();
-    // A line queued after the thread's last look: delivered here.
-    std::deque<Record> rest;
-    {
-      const std::scoped_lock lock(mutex_);
-      rest.swap(queue_);
-      delivered_ += rest.size();
-    }
-    for (const Record& record : rest) target_(record);
-    done_.notify_all();
-  }
+  void end(bool for_good);
 
   Sink target_;
   mutable std::mutex mutex_;

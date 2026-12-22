@@ -38,19 +38,6 @@ struct Row {
   bool operator==(const Row&) const = default;
 };
 
-namespace detail {
-
-/** One UTF-8 character's bytes, from its first. */
-inline std::size_t char_bytes(unsigned char first) {
-  if (first < 0x80) return 1;
-  if ((first >> 5) == 0x6) return 2;
-  if ((first >> 4) == 0xE) return 3;
-  if ((first >> 3) == 0x1E) return 4;
-  return 1;
-}
-
-}  // namespace detail
-
 /** How a line takes the terminal's rows. */
 class Layout {
  public:
@@ -62,10 +49,7 @@ class Layout {
   static constexpr std::string_view kIndent = "    ";
 
   /** kIndent on a terminal columns wide; none where it would leave no room. */
-  static std::string_view indent(std::size_t columns) {
-    // Room for the indent and a few characters after it, or none.
-    return columns > (kIndent.size() * 2) + 1 ? kIndent : std::string_view();
-  }
+  static std::string_view indent(std::size_t columns);
 
   /**
    * text in rows for a terminal columns wide: one column short of the width
@@ -74,39 +58,13 @@ class Layout {
    * An empty text is one row.
    */
   static std::vector<std::string> wrap(std::string_view text,
-                                       std::size_t columns) {
-    const std::size_t first = std::max<std::size_t>(columns, 2) - 1;
-    const std::size_t rest = first - indent(columns).size();
-    std::vector<std::string> lines(1);
-    std::size_t used = 0;
-    for (std::size_t at = 0; at < text.size();) {
-      const std::size_t length =
-          std::min(detail::char_bytes(static_cast<unsigned char>(text[at])),
-                   text.size() - at);
-      if (used == (lines.size() == 1 ? first : rest)) {
-        lines.emplace_back();
-        used = 0;
-      }
-      lines.back().append(text.substr(at, length));
-      ++used;
-      at += length;
-    }
-    return lines;
-  }
+                                       std::size_t columns);
 
   /** text's columns: one per UTF-8 character, as wrap() counts them. */
-  static std::size_t width(std::string_view text) {
-    std::size_t columns = 0;
-    for (std::size_t at = 0; at < text.size(); ++columns) {
-      at += detail::char_bytes(static_cast<unsigned char>(text[at]));
-    }
-    return columns;
-  }
+  static std::size_t width(std::string_view text);
 
   /** How many rows wrap() makes of text. */
-  static std::size_t rows(std::string_view text, std::size_t columns) {
-    return wrap(text, columns).size();
-  }
+  static std::size_t rows(std::string_view text, std::size_t columns);
 
   /** The pieces' texts, one after another. */
   template <class Part>

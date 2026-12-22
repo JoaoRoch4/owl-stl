@@ -1,6 +1,6 @@
 # owl::qt-core: the Qt part of owl that compiles (the user, 2026-12-14: "A
-# owl-stl que ja existe", "Ja tem a pasta external/qt"), next to the
-# header-only owl::external::qt::log. Headers in include/owl/external/qt/core/,
+# owl-stl que ja existe", "Ja tem a pasta external/qt"), next to
+# owl::qt-log, owl::external::qt::log (below). Headers in include/owl/external/qt/core/,
 # namespace owl::external::qt::core.
 #
 # It never comes through vcpkg: moc, and later qmlcachegen for Owl.Style and
@@ -61,9 +61,31 @@ target_include_directories(owl-qt-image PUBLIC
     $<BUILD_INTERFACE:${owl_qt_root}/include>)
 target_link_libraries(owl-qt-image PUBLIC Qt6::Core Qt6::Gui)
 
+# owl::qt-log: owl::external::qt::log's thread, ring, bridge and what of its
+# Logger is no template (headers only until 0.22.0). On owl::owl, which an app
+# has from find_package(owl); one that takes this folder alone, for
+# owl::qt-core, goes without it.
+set(owl_qt_targets owl-qt-core owl-qt-image)
+if(TARGET owl::owl)
+    add_library(owl-qt-log STATIC
+        log/bridge.cpp
+        log/logger.cpp
+        log/logthread.cpp
+        log/ring.cpp)
+    add_library(owl::qt-log ALIAS owl-qt-log)
+    set_target_properties(owl-qt-log PROPERTIES
+        EXPORT_NAME qt-log
+        OWL_VERSION "${owl_qt_version}")
+    target_compile_features(owl-qt-log PUBLIC cxx_std_23)
+    target_include_directories(owl-qt-log PUBLIC
+        $<BUILD_INTERFACE:${owl_qt_root}/include>)
+    target_link_libraries(owl-qt-log PUBLIC owl::owl Qt6::Core)
+    list(APPEND owl_qt_targets owl-qt-log)
+endif()
+
 # Inside owl-stl's own build: -O3 like the rest of the library, and its
 # warnings. An app's build keeps its own flags.
-foreach(owl_qt_target IN ITEMS owl-qt-core owl-qt-image)
+foreach(owl_qt_target IN LISTS owl_qt_targets)
     if(COMMAND owl_speed)
         owl_speed(${owl_qt_target})
     endif()

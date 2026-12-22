@@ -29,10 +29,10 @@ enum class Build : std::uint8_t {
 };
 
 /**
- * The build of the file that includes this header: owl is headers only, so
- * this is the app's build, not owl's. Not inline on purpose: each file has
- * its own (internal linkage), so two files built differently don't break
- * the one-definition rule. Read by #ifdef, the one preprocessor test here:
+ * The build of the file that includes this header: the app's, not the one
+ * owl's own library had. Not inline on purpose: each file has its own
+ * (internal linkage), so two files built differently don't break the
+ * one-definition rule. Read by #ifdef, the one preprocessor test here:
  * NDEBUG is how C++ says a build is a release one.
  */
 #ifdef NDEBUG

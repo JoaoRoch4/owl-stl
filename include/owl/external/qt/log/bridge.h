@@ -7,9 +7,6 @@
 
 #include <QString>
 #include <QtLogging>
-#include <cstring>
-#include <source_location>
-#include <string_view>
 
 #include "owl/external/qt/log/logger.h"
 #include "owl/hdelegate.h"
@@ -46,44 +43,19 @@ class QtBridge {
    * Installs it. before_fatal runs before a fatal message returns to Qt,
    * which then ends the app (the app flushes its log file there).
    */
-  explicit QtBridge(const Logger& log, HDelegate<void()> before_fatal = {})
-      : log_(log), before_fatal_(before_fatal) {
-    installed() = this;
-    earlier_ = qInstallMessageHandler(&QtBridge::handle);
-  }
+  explicit QtBridge(const Logger& log, HDelegate<void()> before_fatal = {});
 
   /** Gives Qt its handler back. */
-  ~QtBridge() {
-    qInstallMessageHandler(earlier_);
-    installed() = nullptr;
-  }
+  ~QtBridge();
 
   QtBridge(const QtBridge&) = delete;
   QtBridge& operator=(const QtBridge&) = delete;
 
  private:
-  static QtBridge*& installed() {
-    static QtBridge* bridge = nullptr;
-    return bridge;
-  }
+  static QtBridge*& installed();
 
   static void handle(QtMsgType type, const QMessageLogContext& context,
-                     const QString& text) {
-    QtBridge* const self = installed();
-    if (self == nullptr) return;
-    if (self->earlier_ != nullptr) self->earlier_(type, context, text);
-    // A line from inside a sink only reaches the handler before.
-    if (!detail::in_sink()) {
-      const char* const name = context.category;
-      const std::string_view category =
-          name == nullptr || std::strcmp(name, "default") == 0
-              ? std::string_view()
-              : std::string_view(name);
-      self->log_.forward(category, levelOf(type), text,
-                         std::source_location());
-    }
-    if (type == QtFatalMsg && self->before_fatal_) self->before_fatal_();
-  }
+                     const QString& text);
 
   const Logger& log_;
   HDelegate<void()> before_fatal_;

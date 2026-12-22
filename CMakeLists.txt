@@ -4,7 +4,8 @@
 # namespace, the CMake package and its targets are all owl now; the
 # repository keeps its name, JoaoRoch4/owl-stl).
 #
-# owl::owl, headers only (the user, 2026-12-07: "faz dentro do repo do owl
+# owl::owl (libowl.a: owl::log and owl::async, with owl::HDelegate, owl::HTalk
+# and the other templates in its headers; the user, 2026-12-07: "faz dentro do repo do owl
 # mesmo como um pacote"): HDelegate (a call kept without the heap), HTalk
 # (signals and slots on it) and HJni (Java and Kotlin from C++, on <jni.h>
 # alone). Nothing of Qt's: maestro-build, which has no Qt, uses it too.
@@ -29,7 +30,7 @@
 # apart and off by default too (OWL_TERM): owl::term-print, the colors and
 # lines of a terminal stream on vcpkg's termcolor (credited in NOTICE).
 cmake_minimum_required(VERSION 3.21)
-project(owl VERSION 0.21.0 LANGUAGES CXX)
+project(owl VERSION 0.22.0 LANGUAGES CXX)
 # For clangd (build/compile_commands.json).
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -66,12 +67,16 @@ function(owl_speed target)
         "$<$<AND:$<NOT:$<CONFIG:Debug>>,$<CXX_COMPILER_ID:Clang,AppleClang,GNU>>:-O3;-fno-function-sections;-fno-data-sections>")
 endfunction()
 
-add_library(owl INTERFACE)
+# What is no template or constexpr is compiled once, in src/, and not in every
+# file that includes the header (the user, 2026-12-22: "no owlstl cria mais
+# arquivos cpp para compiliar na lib do que so header").
+add_library(owl STATIC src/log/logger.cpp src/async/worker.cpp)
 add_library(owl::owl ALIAS owl)
-target_compile_features(owl INTERFACE cxx_std_23)
-target_include_directories(owl INTERFACE
+target_compile_features(owl PUBLIC cxx_std_23)
+target_include_directories(owl PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include>)
+owl_speed(owl)
 
 # owl::log's headers compiled on their own, with their values checked (and
 # clangd's flags for them): only when this is the project being built.
@@ -80,8 +85,10 @@ if(PROJECT_IS_TOP_LEVEL)
     target_link_libraries(owl-log-headers PRIVATE owl)
     set(owl_log_warnings -Wall -Wextra -Wpedantic -Wconversion
         -Wsign-conversion -Wold-style-cast)
-    target_compile_options(owl-log-headers PRIVATE
-        "$<$<CXX_COMPILER_ID:Clang,AppleClang,GNU>:${owl_log_warnings}>")
+    foreach(owl_target IN ITEMS owl owl-log-headers)
+        target_compile_options(${owl_target} PRIVATE
+            "$<$<CXX_COMPILER_ID:Clang,AppleClang,GNU>:${owl_log_warnings}>")
+    endforeach()
 endif()
 
 if(OWL_FILEINFO)
@@ -126,14 +133,17 @@ if(OWL_TERM)
     # (share/termcolor/termcolor/), so its header is found directly, as
     # maestro-build does.
     find_path(OWL_TERMCOLOR_INCLUDE termcolor/termcolor.hpp REQUIRED)
-    add_library(owl-term-print INTERFACE)
+    add_library(owl-term-print STATIC
+        src/term/layout.cpp src/term/logsink.cpp src/term/terminal.cpp)
     add_library(owl::term-print ALIAS owl-term-print)
     set_target_properties(owl-term-print PROPERTIES EXPORT_NAME term-print)
-    target_compile_features(owl-term-print INTERFACE cxx_std_23)
-    target_include_directories(owl-term-print INTERFACE
+    target_compile_features(owl-term-print PUBLIC cxx_std_23)
+    target_include_directories(owl-term-print PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<BUILD_INTERFACE:${OWL_TERMCOLOR_INCLUDE}>
         $<INSTALL_INTERFACE:include>)
+    target_link_libraries(owl-term-print PUBLIC owl)
+    owl_speed(owl-term-print)
     # Every owl::term header compiled on its own, once, with the values it
     # pins checked (and clangd's flags for the headers): only when this is
     # the project being built.
@@ -149,14 +159,14 @@ endif()
 # owl::serial (the user, 2026-12-12: "uma lib proprietaria", "Usa binario em
 # vez de json"): templates on reflect-cpp's MessagePack in the headers, and
 # what isn't a template (the atomic write, the errno helpers) compiled once
-# into libowl.a (the user, 2026-12-12: "compila o owlstl para um .a").
+# into libowl-serial.a (libowl.a until 0.22.0, when owl::owl took the name; the
+# user, 2026-12-12: "compila o owlstl para um .a").
 if(OWL_SERIAL)
     find_package(reflectcpp CONFIG REQUIRED)
     add_library(owl-serial STATIC src/serial/serial.cpp)
     add_library(owl::serial ALIAS owl-serial)
     set_target_properties(owl-serial PROPERTIES
-        EXPORT_NAME serial
-        OUTPUT_NAME owl)
+        EXPORT_NAME serial)
     target_compile_features(owl-serial PUBLIC cxx_std_23)
     target_include_directories(owl-serial PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -186,9 +196,9 @@ if(PROJECT_IS_TOP_LEVEL)
     endif()
     # owl::term's headers need termcolor, and owl::serial's reflect-cpp:
     # each only in a package built with it.
-    # owl::qt-core's headers have no library in the package (apps build it
-    # from source): only the header-only log/ is installed.
-    set(owl_excluded REGEX "external/qt/core" EXCLUDE)
+    # owl::qt-core's and owl::qt-log's headers have no library in the package
+    # (apps build them from source); the header-only async/ is installed.
+    set(owl_excluded REGEX "external/qt/(core|log)" EXCLUDE)
     # owl/vk and owl/gl name vkl's headers, which no package has.
     list(APPEND owl_excluded PATTERN vk EXCLUDE PATTERN gl EXCLUDE)
     if(OWL_TERM)
@@ -210,7 +220,7 @@ if(PROJECT_IS_TOP_LEVEL)
         INSTALL_DESTINATION ${CMAKE_INSTALL_DATADIR}/owl)
     write_basic_package_version_file(
         ${CMAKE_CURRENT_BINARY_DIR}/owl-config-version.cmake
-        COMPATIBILITY SameMinorVersion ARCH_INDEPENDENT)
+        COMPATIBILITY SameMinorVersion)
     install(FILES
         ${CMAKE_CURRENT_BINARY_DIR}/owl-config.cmake
         ${CMAKE_CURRENT_BINARY_DIR}/owl-config-version.cmake

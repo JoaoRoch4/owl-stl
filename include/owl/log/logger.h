@@ -2,14 +2,11 @@
 #ifndef OWL_LOG_LOGGER_H
 #define OWL_LOG_LOGGER_H
 
-#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
-#include <cstdlib>
 #include <exception>
 #include <format>
 #include <mutex>
@@ -17,12 +14,6 @@
 #include <string_view>
 #include <type_traits>
 #include <utility>
-
-#ifdef _WIN32
-#include <io.h>
-#else
-#include <unistd.h>
-#endif
 
 #include "owl/hdelegate.h"
 #include "owl/log/format.h"
@@ -47,7 +38,6 @@
  *   kMessageSize), and the sink is an HDelegate.
  */
 namespace owl::log {
-
 
 /** One message, as a sink receives it. */
 struct Record {
@@ -79,14 +69,7 @@ constexpr std::string_view base_name(std::string_view path) {
  * empty, as owl::term::print::colors_wanted() reads it), else whether it
  * is a terminal.
  */
-inline bool stderr_wants_colors() {
-  if (std::getenv("NO_COLOR") != nullptr) return false;
-#ifdef _WIN32
-  return _isatty(_fileno(stderr)) != 0;
-#else
-  return isatty(STDERR_FILENO) == 1;
-#endif
-}
+bool stderr_wants_colors();
 
 /**
  * The default sink: one plain line on standard error, "level file:line
@@ -95,20 +78,7 @@ inline bool stderr_wants_colors() {
  * whose named colors work on Windows' console too (the user, 2026-12-12:
  * "usa o termcolor pro windows").
  */
-inline void write_stderr(const Record& record) {
-  std::array<char, kMessageSize + 512> line{};
-  const auto written = std::format_to_n(
-      line.data(), static_cast<std::ptrdiff_t>(line.size()), "{:<7} {}:{} {}\n",
-      name_of(record.level), base_name(record.where.file_name()),
-      record.where.line(), record.message);
-  std::size_t size = static_cast<std::size_t>(written.size);
-  if (size > line.size()) {
-    size = line.size();
-    line.back() = '\n';  // Cut: the line still ends.
-  }
-  std::fwrite(line.data(), 1, size, stderr);
-}
-
+void write_stderr(const Record& record);
 
 namespace detail {
 
@@ -117,20 +87,10 @@ namespace detail {
  * of it when it fit; else cut on a character's edge (never inside a UTF-8
  * sequence) and marked with "...".
  */
-inline std::size_t fit(std::array<char, kMessageSize>& buffer,
-                       std::size_t wanted) {
-  if (wanted <= buffer.size()) return wanted;
-  constexpr std::string_view kCut = "...";
-  std::size_t keep = buffer.size() - kCut.size();
-  // buffer[keep] is the first byte left out: a continuation byte there
-  // means the character it belongs to would be split.
-  while (keep > 0 &&
-         (static_cast<unsigned char>(buffer[keep]) & 0xC0U) == 0x80U) {
-    --keep;
-  }
-  std::ranges::copy(kCut, buffer.begin() + static_cast<std::ptrdiff_t>(keep));
-  return keep + kCut.size();
-}
+std::size_t fit(std::array<char, kMessageSize>& buffer, std::size_t wanted);
+
+/** Puts "could not be formatted" in buffer; its size. */
+std::size_t put_failure(std::array<char, kMessageSize>& buffer);
 
 }  // namespace detail
 
@@ -152,10 +112,7 @@ class Logger {
    * outlive the logger (an HDelegate doesn't own it).
    */
   explicit Logger(Build build, Sink sink = Sink::of<&write_stderr>(),
-                  Colors colors = Colors::kAuto)
-      : build_(build), level_(default_level(build)), sink_(sink) {
-    set_colors(colors);
-  }
+                  Colors colors = Colors::kAuto);
 
   Logger(const Logger&) = delete;
   Logger& operator=(const Logger&) = delete;
@@ -178,21 +135,14 @@ class Logger {
   }
 
   /** Colors on, off, or by standard error (read now, not at each line). */
-  void set_colors(Colors colors) {
-    const bool on = colors == Colors::kAlways ||
-                    (colors == Colors::kAuto && stderr_wants_colors());
-    colors_.store(on, std::memory_order_relaxed);
-  }
+  void set_colors(Colors colors);
   /** Whether the records ask for colors. */
   [[nodiscard]] bool colors() const {
     return colors_.load(std::memory_order_relaxed);
   }
 
   /** Where the records go; an empty sink drops them. */
-  void set_sink(Sink sink) {
-    const std::scoped_lock lock(mutex_);
-    sink_ = sink;
-  }
+  void set_sink(Sink sink);
 
   /** Whether a message at level would be written: test before costly work. */
   [[nodiscard]] bool wants(Level level) const {
@@ -214,18 +164,9 @@ class Logger {
     } catch (const std::exception&) {
       // A format that fails at run time (a width out of range): the log
       // says so instead of throwing into its caller.
-      constexpr std::string_view kFailed =
-          "owl::log: this message could not be formatted";
-      std::ranges::copy(kFailed, buffer.begin());
-      size = kFailed.size();
+      size = detail::put_failure(buffer);
     }
-    const Record record{.level = level,
-                        .message = std::string_view(buffer.data(), size),
-                        .where = format.where,
-                        .time = std::chrono::system_clock::now(),
-                        .colors = colors()};
-    const std::scoped_lock lock(mutex_);
-    if (sink_) sink_(record);
+    deliver(level, std::string_view(buffer.data(), size), format.where);
   }
 
   template <class... Args>
@@ -255,6 +196,10 @@ class Logger {
   }
 
  private:
+  /** A formatted message as a Record to the sink, under the lock. */
+  void deliver(Level level, std::string_view message,
+               std::source_location where) const;
+
   Build build_;
   std::atomic<bool> enabled_{true};
   std::atomic<Level> level_;

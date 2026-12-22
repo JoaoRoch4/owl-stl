@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 // owl::serial's code that isn't a template: the atomic write and the errno
-// helpers, compiled once into libowl.a (the user, 2026-12-12: "compila o
-// owlstl para um .a").
+// helpers, compiled once into libowl-serial.a (the user, 2026-12-12: "compila
+// o owlstl para um .a").
 
 #include "owl/serial/serial.h"
 
