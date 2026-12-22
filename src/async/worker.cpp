@@ -4,14 +4,15 @@
 
 #include <cstdint>
 #include <deque>
-#include <mutex>
 #include <stop_token>
 #include <string_view>
 #include <thread>
 #include <utility>
 
+#include "owl/async/plainmutex.h"
 #include "owl/async/registry.h"
 #include "owl/async/thread.h"
+#include "owl/async/threadsafety.h"
 
 namespace owl::async {
 
@@ -27,7 +28,7 @@ Posted Worker::post(Task task) {
   owl::async::thread<std::jthread>
       ended;  // One that ended idle: joined here, off the lock.
   {
-    const std::scoped_lock lock(mutex_);
+    const detail::plain_lock lock(mutex_);
     if (!closed_) {
       // Woken only when the queue was empty: with tasks in it, the thread
       // is at work and takes the new one with them.
@@ -54,20 +55,20 @@ Posted Worker::post(Task task) {
 }
 
 bool Worker::running() const {
-  const std::scoped_lock lock(mutex_);
+  const detail::plain_lock lock(mutex_);
   return thread_.joinable() && !idle_ended_;
 }
 
 bool Worker::on_worker() const {
-  const std::scoped_lock lock(mutex_);
+  const detail::plain_lock lock(mutex_);
   return thread_.get_id() == std::this_thread::get_id();
 }
 
 void Worker::flush() {
-  std::unique_lock lock(mutex_);
+  detail::plain_lock lock(mutex_);
   if (thread_.get_id() == std::this_thread::get_id()) return;
   const std::uint64_t target = added_;
-  done_.wait(lock, [this, target] {
+  done_.wait(lock.native(), [this, target]() OWL_REQUIRES(mutex_) {
     return ran_ >= target || !thread_.joinable() || idle_ended_;
   });
 }
@@ -77,12 +78,14 @@ void Worker::stop() { end(false); }
 void Worker::close() { end(true); }
 
 void Worker::run(const std::stop_token& stop) {
-  std::unique_lock lock(mutex_);
-  const auto has_work = [this] { return !queue_.empty(); };
+  detail::plain_lock lock(mutex_);
+  const auto has_work = [this]()
+                            OWL_REQUIRES(mutex_) { return !queue_.empty(); };
   while (true) {
-    const bool woken = linger_ == kKeep
-                           ? wake_.wait(lock, stop, has_work)
-                           : wake_.wait_for(lock, stop, linger_, has_work);
+    const bool woken =
+        linger_ == kKeep
+            ? wake_.wait(lock.native(), stop, has_work)
+            : wake_.wait_for(lock.native(), stop, linger_, has_work);
     if (!woken) {
       if (stop.stop_requested()) break;
       // Served and idle for linger_: the thread ends, and the next post()
@@ -114,7 +117,7 @@ void Worker::run(const std::stop_token& stop) {
 void Worker::end(bool for_good) {
   owl::async::thread<std::jthread> thread;
   {
-    const std::scoped_lock lock(mutex_);
+    const detail::plain_lock lock(mutex_);
     if (for_good) closed_ = true;
     // From one of its own tasks the thread cannot join itself: it keeps
     // running, and the owner's stop() or destructor ends it.
@@ -128,12 +131,12 @@ void Worker::end(bool for_good) {
   // A task queued after the thread's last look: run here.
   std::deque<Task> rest;
   {
-    const std::scoped_lock lock(mutex_);
+    const detail::plain_lock lock(mutex_);
     rest.swap(queue_);
   }
   for (Task& task : rest) task();
   {
-    const std::scoped_lock lock(mutex_);
+    const detail::plain_lock lock(mutex_);
     ran_ += rest.size();
   }
   done_.notify_all();

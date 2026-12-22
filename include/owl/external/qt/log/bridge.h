@@ -8,6 +8,7 @@
 #include <QString>
 #include <QtLogging>
 
+#include "owl/attributes.h"
 #include "owl/external/qt/log/logger.h"
 #include "owl/hdelegate.h"
 #include "owl/log/level.h"
@@ -43,7 +44,8 @@ class QtBridge {
    * Installs it. before_fatal runs before a fatal message returns to Qt,
    * which then ends the app (the app flushes its log file there).
    */
-  explicit QtBridge(const Logger& log, HDelegate<void()> before_fatal = {});
+  explicit QtBridge(const Logger& log OWL_LIFETIMEBOUND,
+                    HDelegate<void()> before_fatal = {});
 
   /** Gives Qt its handler back. */
   ~QtBridge();

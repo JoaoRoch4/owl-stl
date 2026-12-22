@@ -9,8 +9,10 @@
 #define OWL_ASYNC_SPTR_H
 
 #include <memory>
-#include <mutex>
 #include <utility>
+
+#include "owl/async/plainmutex.h"
+#include "owl/async/threadsafety.h"
 
 namespace owl::async {
 
@@ -32,7 +34,7 @@ class sptr {
 
   /** The value now; it stays the caller's whatever the slot gets later. */
   [[nodiscard]] std::shared_ptr<T> load() const {
-    const std::scoped_lock lock(mutex_);
+    const detail::plain_lock lock(mutex_);
     return value_;
   }
 
@@ -43,7 +45,7 @@ class sptr {
 
   /** Publishes value and hands the old one back. */
   [[nodiscard]] std::shared_ptr<T> exchange(std::shared_ptr<T> value) {
-    const std::scoped_lock lock(mutex_);
+    const detail::plain_lock lock(mutex_);
     value_.swap(value);
     return value;
   }
@@ -63,7 +65,7 @@ class sptr {
   bool compare_exchange(std::shared_ptr<T>& expected,
                         std::shared_ptr<T> desired) {
     std::shared_ptr<T> gone;  // Released after the lock.
-    const std::scoped_lock lock(mutex_);
+    const detail::plain_lock lock(mutex_);
     if (value_ != expected) {
       expected = value_;
       return false;
@@ -91,8 +93,8 @@ class sptr {
   explicit operator bool() const { return load() != nullptr; }
 
  private:
-  mutable std::mutex mutex_;
-  std::shared_ptr<T> value_;  // Under mutex_.
+  mutable detail::plain_mutex mutex_;
+  std::shared_ptr<T> value_ OWL_GUARDED_BY(mutex_);
 };
 
 }  // namespace owl::async

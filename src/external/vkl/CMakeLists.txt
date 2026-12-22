@@ -39,9 +39,17 @@ cmake_dependent_option(OWL_GLESK
 option(OWL_VKC "vkl's vkc: shader files and compilers on SPIRV-Tools (libvkc.a)" OFF)
 
 # The commit of Upper-Level-Vulkan these headers were written against.
-# bd930b8: glesk, and vkg::init from several threads (2026-12-22).
-set(OWL_VKL_COMMIT bd930b8e0a86f2c0f0547112e5e82573fa3c355b CACHE STRING
+# 851696c: its GPU threads and locks are owl::async's, and Slang (2026-12-22).
+set(OWL_VKL_COMMIT 851696caee8729177c1f11606d190ae88ab402d0 CACHE STRING
     "Upper-Level-Vulkan commit for owl::vk, owl::gl and owl::glesk")
+
+# vkl's threads and locks are owl::async's (the user, 2026-12-22: "Usar a stl
+# no vkl"): it links owl::owl, and where there is none it fetches the owl-stl
+# it was written against. An app that takes this folder alone gets the one of
+# this checkout instead, so a program never holds two registries of threads.
+if(NOT TARGET owl::owl)
+    add_subdirectory(${owl_vkl_root} ${CMAKE_CURRENT_BINARY_DIR}/owl)
+endif()
 
 include(FetchContent)
 # vkl's own switches: a library only, no test, no bench.
@@ -100,6 +108,7 @@ if(owl_vkl_root STREQUAL CMAKE_SOURCE_DIR)
         if(TARGET owl-${name})
             add_library(owl-${name}-header OBJECT ${name}/header.cpp)
             target_link_libraries(owl-${name}-header PRIVATE owl::${name})
+            owl_warnings(owl-${name}-header)
         endif()
     endforeach()
 endif()

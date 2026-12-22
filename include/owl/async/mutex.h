@@ -15,6 +15,7 @@
 
 #include "owl/async/registry.h"
 #include "owl/async/threadsafety.h"
+#include "owl/attributes.h"
 
 namespace owl::async {
 
@@ -27,8 +28,11 @@ template <>
 class OWL_CAPABILITY("mutex") mutex<std::jthread> {
  public:
   mutex() = default;
-  /** name (a literal) tells this lock from others in the watchdog's lines. */
-  explicit mutex(const char* name) : name_(name) {}
+  /** name (a literal) tells this lock from others in the watchdog's lines.
+   * A global one is ready before any code runs (constinit) where a
+   * std::mutex is: everywhere but on MinGW. */
+  constexpr explicit mutex(const char* name OWL_LIFETIMEBOUND) noexcept
+      : name_(name) {}
   mutex(const mutex&) = delete;
   mutex& operator=(const mutex&) = delete;
 
@@ -55,7 +59,7 @@ template <>
 class OWL_CAPABILITY("mutex") recursive_mutex<std::jthread> {
  public:
   recursive_mutex() = default;
-  explicit recursive_mutex(const char* name) : name_(name) {}
+  explicit recursive_mutex(const char* name OWL_LIFETIMEBOUND) : name_(name) {}
   recursive_mutex(const recursive_mutex&) = delete;
   recursive_mutex& operator=(const recursive_mutex&) = delete;
 
@@ -81,7 +85,7 @@ template <>
 class OWL_CAPABILITY("mutex") timed_mutex<std::jthread> {
  public:
   timed_mutex() = default;
-  explicit timed_mutex(const char* name) : name_(name) {}
+  explicit timed_mutex(const char* name OWL_LIFETIMEBOUND) : name_(name) {}
   timed_mutex(const timed_mutex&) = delete;
   timed_mutex& operator=(const timed_mutex&) = delete;
 
@@ -106,9 +110,12 @@ class OWL_CAPABILITY("mutex") timed_mutex<std::jthread> {
 template <typename Mutex>
 class OWL_SCOPED_CAPABILITY lock {
  public:
-  explicit lock(Mutex& held) OWL_ACQUIRE(held) : held_(held) { held_.lock(); }
+  explicit lock(Mutex& held OWL_LIFETIMEBOUND) OWL_ACQUIRE(held) : held_(held) {
+    held_.lock();
+  }
   /** As a QMutexLocker is made. */
-  explicit lock(Mutex* held) OWL_ACQUIRE(*held) : lock(*held) {}
+  explicit lock(Mutex* held OWL_LIFETIMEBOUND) OWL_ACQUIRE(*held)
+      : lock(*held) {}
   ~lock() OWL_RELEASE() { held_.unlock(); }
   lock(const lock&) = delete;
   lock& operator=(const lock&) = delete;

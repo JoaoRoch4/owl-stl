@@ -21,6 +21,8 @@
 #include <string_view>
 #include <vector>
 
+#include "owl/attributes.h"
+
 namespace owl::async {
 
 /** What a registered thread is. */
@@ -99,7 +101,9 @@ struct Work {
 
   Work() = default;
   Work(std::string_view what, std::chrono::milliseconds work_limit);
-  [[nodiscard]] std::string_view what() const { return {name.data(), length}; }
+  [[nodiscard]] std::string_view what() const OWL_LIFETIMEBOUND {
+    return {name.data(), length};
+  }
 };
 
 /** "waiting for <name>", the wait as a piece of work. */

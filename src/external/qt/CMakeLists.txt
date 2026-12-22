@@ -104,7 +104,6 @@ foreach(owl_qt_target IN LISTS owl_qt_targets)
         owl_speed(${owl_qt_target})
     endif()
     if(owl_qt_root STREQUAL CMAKE_SOURCE_DIR)
-        target_compile_options(${owl_qt_target} PRIVATE
-            "$<$<CXX_COMPILER_ID:Clang,AppleClang,GNU>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wsign-conversion;-Wold-style-cast>")
+        owl_warnings(${owl_qt_target})
     endif()
 endforeach()

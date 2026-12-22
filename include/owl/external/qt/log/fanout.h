@@ -7,6 +7,7 @@
 #include <array>
 #include <cstddef>
 
+#include "owl/attributes.h"
 #include "owl/external/qt/log/logger.h"
 
 namespace owl::external::qt::log {
@@ -18,7 +19,9 @@ class Fanout {
   explicit Fanout(std::array<Sink, N> sinks) : sinks_(sinks) {}
 
   /** The sink to give the logger. */
-  [[nodiscard]] Sink sink() { return Sink::bind<&Fanout::deliver>(*this); }
+  [[nodiscard]] Sink sink() OWL_LIFETIMEBOUND {
+    return Sink::bind<&Fanout::deliver>(*this);
+  }
 
  private:
   void deliver(const Record& record) {

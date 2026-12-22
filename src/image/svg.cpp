@@ -18,6 +18,7 @@
 #include <string_view>
 
 #include "formats.h"
+#include "owl/attributes.h"
 #include "owl/image/decoder.h"
 #include "owl/image/image.h"
 
@@ -28,7 +29,7 @@ namespace {
 // comments and a DOCTYPE, which come first.
 constexpr std::size_t kSniffBytes = 64 * 1024;
 
-std::string_view textOf(std::span<const std::byte> file) {
+std::string_view textOf(std::span<const std::byte> file OWL_LIFETIMEBOUND) {
   // Bytes read as the characters they are: std::byte and char share their
   // size and alignment, and the span outlives the view.
   return {static_cast<const char*>(static_cast<const void*>(file.data())),

@@ -17,15 +17,16 @@
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
-#include <mutex>
 #include <stop_token>
 #include <string>
 #include <string_view>
 #include <thread>
 #include <utility>
 
+#include "owl/async/plainmutex.h"
 #include "owl/async/task.h"
 #include "owl/async/thread.h"
+#include "owl/async/threadsafety.h"
 
 namespace owl::async {
 
@@ -67,43 +68,44 @@ class Worker {
   Worker& operator=(const Worker&) = delete;
 
   /** Queues the task (starting the thread), or runs it here once closed. */
-  Posted post(Task task);
+  Posted post(Task task) OWL_EXCLUDES(mutex_);
 
   /** Whether the thread runs (one that ended idle doesn't). */
-  [[nodiscard]] bool running() const;
+  [[nodiscard]] bool running() const OWL_EXCLUDES(mutex_);
 
   /** How long an idle thread waits for a task before it ends. */
   [[nodiscard]] std::chrono::milliseconds linger() const { return linger_; }
 
   /** Whether the caller is the worker's own thread. */
-  [[nodiscard]] bool on_worker() const;
+  [[nodiscard]] bool on_worker() const OWL_EXCLUDES(mutex_);
 
   /**
    * Until every task queued so far has run; at once on the worker's own
    * thread, which would wait for itself.
    */
-  void flush();
+  void flush() OWL_EXCLUDES(mutex_);
 
   /** Runs what is queued and ends the thread; a task after it starts it. */
-  void stop();
+  void stop() OWL_EXCLUDES(mutex_);
 
   /** As stop(), for good: a task after it runs on the caller's thread. */
-  void close();
+  void close() OWL_EXCLUDES(mutex_);
 
  private:
-  void run(const std::stop_token& stop);
+  void run(const std::stop_token& stop) OWL_EXCLUDES(mutex_);
 
-  void end(bool for_good);
+  void end(bool for_good) OWL_EXCLUDES(mutex_);
 
-  mutable std::mutex mutex_;
+  mutable detail::plain_mutex mutex_;
   std::condition_variable_any wake_;
   std::condition_variable_any done_;
-  std::deque<Task> queue_;                   // Under mutex_.
-  std::uint64_t added_ = 0;                  // Under mutex_.
-  std::uint64_t ran_ = 0;                    // Under mutex_.
-  owl::async::thread<std::jthread> thread_;  // Under mutex_.
-  bool closed_ = false;                      // Under mutex_.
-  bool idle_ended_ = false;  // Under mutex_: thread_ returned from run().
+  std::deque<Task> queue_ OWL_GUARDED_BY(mutex_);
+  std::uint64_t added_ OWL_GUARDED_BY(mutex_) = 0;
+  std::uint64_t ran_ OWL_GUARDED_BY(mutex_) = 0;
+  owl::async::thread<std::jthread> thread_ OWL_GUARDED_BY(mutex_);
+  bool closed_ OWL_GUARDED_BY(mutex_) = false;
+  /** thread_ returned from run(). */
+  bool idle_ended_ OWL_GUARDED_BY(mutex_) = false;
   const std::chrono::milliseconds linger_;
   const std::string name_;
 };

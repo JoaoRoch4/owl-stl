@@ -10,6 +10,8 @@
 #include <semaphore>
 #include <thread>
 
+#include "owl/attributes.h"
+
 namespace owl::async {
 
 /** The places T's threads take and give back; see each T's. */
@@ -39,7 +41,9 @@ class semaphore<std::jthread> {
 template <typename Semaphore>
 class place {
  public:
-  explicit place(Semaphore& from) : from_(from) { from_.acquire(); }
+  explicit place(Semaphore& from OWL_LIFETIMEBOUND) : from_(from) {
+    from_.acquire();
+  }
   ~place() { from_.release(); }
   place(const place&) = delete;
   place& operator=(const place&) = delete;

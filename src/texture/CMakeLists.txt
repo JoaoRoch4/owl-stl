@@ -33,5 +33,6 @@ target_include_directories(owl-texture PUBLIC
 # owl::gl for GlCompression's header (the vkg's formats and supports()).
 target_link_libraries(owl-texture PUBLIC owl::image owl::gl PRIVATE KTX::ktx)
 target_compile_options(owl-texture PRIVATE
-    "$<$<AND:$<NOT:$<CONFIG:Debug>>,$<CXX_COMPILER_ID:Clang,AppleClang,GNU>>:-O3;-fno-function-sections;-fno-data-sections>"
-    "$<$<CXX_COMPILER_ID:Clang,AppleClang,GNU>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wsign-conversion;-Wold-style-cast;-Wnon-virtual-dtor>")
+    "$<$<AND:$<NOT:$<CONFIG:Debug>>,$<CXX_COMPILER_ID:Clang,AppleClang,GNU>>:-O3;-fno-function-sections;-fno-data-sections>")
+include(${owl_texture_root}/cmake/owlwarnings.cmake)
+owl_warnings(owl-texture)

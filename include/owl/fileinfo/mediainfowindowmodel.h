@@ -3,6 +3,7 @@
 #ifndef OWL_FILEINFO_MEDIAINFOWINDOWMODEL_H
 #define OWL_FILEINFO_MEDIAINFOWINDOWMODEL_H
 
+#include "owl/attributes.h"
 #include "owl/fileinfo/fileinfowindowmodel.h"
 
 namespace owl::fileinfo {
@@ -44,7 +45,9 @@ class MediaInfoWindowModel : public FileInfoWindowModel {
   void ShowTagsSubMenuIfHave();
 
  protected:
-  [[nodiscard]] const MediaInfoData& media() const { return media_; }
+  [[nodiscard]] const MediaInfoData& media() const OWL_LIFETIMEBOUND {
+    return media_;
+  }
 
  private:
   MediaInfoData media_;

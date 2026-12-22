@@ -29,6 +29,7 @@
 #include <vector>
 
 #include "formats.h"
+#include "owl/attributes.h"
 #include "owl/image/animation.h"
 #include "owl/image/decoder.h"
 #include "owl/image/image.h"
@@ -82,7 +83,9 @@ class Composer {
  public:
   explicit Composer(Size screen) : canvas_(Pixels::make(screen)) { reset(); }
 
-  [[nodiscard]] const Pixels& canvas() const { return canvas_; }
+  [[nodiscard]] const Pixels& canvas() const OWL_LIFETIMEBOUND {
+    return canvas_;
+  }
   /** What it holds: the canvas, and the one a "previous" frame puts back. */
   [[nodiscard]] std::size_t bytes() const {
     return canvas_.stride * static_cast<std::size_t>(canvas_.size.height) +

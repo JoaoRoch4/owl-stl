@@ -5,12 +5,12 @@
 
 #include <QDateTime>
 #include <QString>
-#include <mutex>
 #include <optional>
 #include <source_location>
 #include <string_view>
 #include <utility>
 
+#include "owl/async/plainmutex.h"
 #include "owl/external/qt/log/category.h"
 #include "owl/log/level.h"
 
@@ -29,7 +29,7 @@ Logger::Logger(owl::log::Build build, Sink sink)
     : build_(build), level_(owl::log::default_level(build)), sink_(sink) {}
 
 void Logger::set_sink(Sink sink) {
-  const std::scoped_lock lock(mutex_);
+  const owl::async::detail::plain_lock lock(mutex_);
   sink_ = sink;
 }
 
@@ -63,7 +63,7 @@ void Logger::deliver(std::string_view category, owl::log::Level level,
   // own state (Ring, Fanout's sinks, the app's file writer).
   Sink sink;
   {
-    const std::scoped_lock lock(mutex_);
+    const owl::async::detail::plain_lock lock(mutex_);
     sink = sink_;
   }
   if (!sink) return;

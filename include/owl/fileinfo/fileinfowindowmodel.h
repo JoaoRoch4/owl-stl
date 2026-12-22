@@ -5,6 +5,7 @@
 
 #include <optional>
 
+#include "owl/attributes.h"
 #include "owl/fileinfo/field.h"
 #include "owl/fileinfo/file.h"
 
@@ -73,7 +74,9 @@ class FileInfoWindowModel {
   /** The header: the title and the chips, always first. */
   void ShowHeader();
 
-  [[nodiscard]] const FileInfoData& file() const { return file_; }
+  [[nodiscard]] const FileInfoData& file() const OWL_LIFETIMEBOUND {
+    return file_;
+  }
   /** Fields shown by this Show(). */
   [[nodiscard]] int shown() const { return shown_; }
   void resetShown() { shown_ = 0; }

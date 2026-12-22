@@ -14,6 +14,7 @@
 #include "owl/async/mutex.h"
 #include "owl/async/registry.h"
 #include "owl/async/threadsafety.h"
+#include "owl/attributes.h"
 
 namespace owl::async {
 
@@ -27,7 +28,7 @@ class OWL_CAPABILITY("shared_mutex") shared_mutex<std::jthread> {
  public:
   shared_mutex() = default;
   /** name (a literal) tells this lock from others in the watchdog's lines. */
-  explicit shared_mutex(const char* name) : name_(name) {}
+  explicit shared_mutex(const char* name OWL_LIFETIMEBOUND) : name_(name) {}
   shared_mutex(const shared_mutex&) = delete;
   shared_mutex& operator=(const shared_mutex&) = delete;
 
@@ -58,7 +59,8 @@ class OWL_CAPABILITY("shared_mutex") shared_mutex<std::jthread> {
 template <typename Mutex>
 class OWL_SCOPED_CAPABILITY shared_lock {
  public:
-  explicit shared_lock(Mutex& held) OWL_ACQUIRE_SHARED(held) : held_(held) {
+  explicit shared_lock(Mutex& held OWL_LIFETIMEBOUND) OWL_ACQUIRE_SHARED(held)
+      : held_(held) {
     held_.lock_shared();
   }
   ~shared_lock() OWL_RELEASE() { held_.unlock_shared(); }

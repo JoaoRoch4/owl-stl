@@ -5,13 +5,14 @@
 #include <chrono>
 #include <cstdint>
 #include <deque>
-#include <mutex>
 #include <stop_token>
 #include <thread>
 #include <utility>
 
+#include "owl/async/plainmutex.h"
 #include "owl/async/registry.h"
 #include "owl/async/thread.h"
+#include "owl/async/threadsafety.h"
 #include "owl/external/qt/log/logger.h"
 
 namespace owl::external::qt::log {
@@ -22,7 +23,7 @@ LogThread::LogThread(Sink target, std::chrono::milliseconds linger)
 LogThread::~LogThread() { close(); }
 
 bool LogThread::running() const {
-  const std::scoped_lock lock(mutex_);
+  const owl::async::detail::plain_lock lock(mutex_);
   return thread_.joinable() && !idle_ended_;
 }
 
@@ -31,10 +32,10 @@ void LogThread::stop() { end(false); }
 void LogThread::close() { end(true); }
 
 void LogThread::flush() {
-  std::unique_lock lock(mutex_);
+  owl::async::detail::plain_lock lock(mutex_);
   if (thread_.get_id() == std::this_thread::get_id()) return;
   const std::uint64_t target = added_;
-  done_.wait(lock, [this, target] {
+  done_.wait(lock.native(), [this, target]() OWL_REQUIRES(mutex_) {
     return delivered_ >= target || !thread_.joinable() || idle_ended_;
   });
 }
@@ -45,7 +46,7 @@ void LogThread::push(const Record& record) {
   owl::async::thread<std::jthread>
       ended;  // One that ended idle: joined here, off the lock.
   {
-    const std::scoped_lock lock(mutex_);
+    const owl::async::detail::plain_lock lock(mutex_);
     direct = closed_;
     if (!direct) {
       // Woken only when the queue was empty: with lines in it, the thread
@@ -76,12 +77,14 @@ void LogThread::run(const std::stop_token& stop) {
   // A line logged from here (a sink that fails) would come back to this
   // queue: the logger drops it (see in_sink()).
   detail::in_sink() = true;
-  std::unique_lock lock(mutex_);
-  const auto has_lines = [this] { return !queue_.empty(); };
+  owl::async::detail::plain_lock lock(mutex_);
+  const auto has_lines = [this]()
+                             OWL_REQUIRES(mutex_) { return !queue_.empty(); };
   while (true) {
-    const bool woken = linger_ == kKeep
-                           ? wake_.wait(lock, stop, has_lines)
-                           : wake_.wait_for(lock, stop, linger_, has_lines);
+    const bool woken =
+        linger_ == kKeep
+            ? wake_.wait(lock.native(), stop, has_lines)
+            : wake_.wait_for(lock.native(), stop, linger_, has_lines);
     if (!woken) {
       if (stop.stop_requested()) break;
       // Delivered and idle for linger_: the thread ends, and the next
@@ -112,7 +115,7 @@ void LogThread::run(const std::stop_token& stop) {
 void LogThread::end(bool for_good) {
   owl::async::thread<std::jthread> thread;
   {
-    const std::scoped_lock lock(mutex_);
+    const owl::async::detail::plain_lock lock(mutex_);
     if (for_good) closed_ = true;
     thread = std::move(thread_);
     idle_ended_ = false;
@@ -123,7 +126,7 @@ void LogThread::end(bool for_good) {
   // A line queued after the thread's last look: delivered here.
   std::deque<Record> rest;
   {
-    const std::scoped_lock lock(mutex_);
+    const owl::async::detail::plain_lock lock(mutex_);
     rest.swap(queue_);
     delivered_ += rest.size();
   }
