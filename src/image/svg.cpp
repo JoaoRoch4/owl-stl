@@ -35,9 +35,7 @@ std::string_view textOf(std::span<const std::byte> file) {
           file.size()};
 }
 
-bool isSpace(char c) {
-  return c == ' ' || c == '\t' || c == '\n' || c == '\r';
-}
+bool isSpace(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r'; }
 
 // What may come before the root, each with how it ends.
 struct Lead {
@@ -45,15 +43,15 @@ struct Lead {
   std::string_view closes;
 };
 constexpr std::array<Lead, 3> kLeads{{
-    {"<?", "?>"},          // the XML declaration, a processing instruction
-    {"<!--", "-->"},       // a comment
-    {"<!DOCTYPE", ">"},    // the DOCTYPE (an internal subset isn't expected)
+    {"<?", "?>"},        // the XML declaration, a processing instruction
+    {"<!--", "-->"},     // a comment
+    {"<!DOCTYPE", ">"},  // the DOCTYPE (an internal subset isn't expected)
 }};
 
 // The SVG and CSS words of an animation: SMIL elements and @keyframes.
 constexpr std::array<std::string_view, 6> kAnimations{
-    "<animate", "<animateTransform", "<animateColor",
-    "<animateMotion", "<set", "@keyframes"};
+    "<animate", "<animateTransform", "<animateColor", "<animateMotion",
+    "<set",     "@keyframes"};
 
 class SvgDecoder final : public Decoder {
  public:
@@ -74,16 +72,14 @@ class SvgDecoder final : public Decoder {
     }
     noteBytes(pixels.stride * static_cast<std::size_t>(out.height));
     // lunasvg draws into the buffer as it is (premultiplied ARGB32 words).
-    lunasvg::Bitmap canvas(static_cast<std::uint8_t*>(
-                               static_cast<void*>(pixels.row(0))),
-                           out.width, out.height,
-                           static_cast<int>(pixels.stride));
+    lunasvg::Bitmap canvas(
+        static_cast<std::uint8_t*>(static_cast<void*>(pixels.row(0))),
+        out.width, out.height, static_cast<int>(pixels.stride));
     // Document units to the output: the scale of out over the region (the
     // document's own size in units is what size_ reports), then the
     // region's corner moved to the origin.
     const float unitsX = document_->width() / static_cast<float>(size_.width);
-    const float unitsY =
-        document_->height() / static_cast<float>(size_.height);
+    const float unitsY = document_->height() / static_cast<float>(size_.height);
     const float sx = static_cast<float>(out.width) /
                      (static_cast<float>(cut.width) * unitsX);
     const float sy = static_cast<float>(out.height) /
@@ -119,13 +115,13 @@ class SvgDecoder final : public Decoder {
 }  // namespace
 
 bool isSvg(std::span<const std::byte> file) {
-  std::string_view text = textOf(file.first(std::min(file.size(), kSniffBytes)));
+  std::string_view text =
+      textOf(file.first(std::min(file.size(), kSniffBytes)));
   if (text.starts_with("\xEF\xBB\xBF")) text.remove_prefix(3);  // UTF-8 BOM
   for (;;) {
     while (!text.empty() && isSpace(text.front())) text.remove_prefix(1);
-    const auto lead = std::ranges::find_if(kLeads, [&text](const Lead& l) {
-      return text.starts_with(l.opens);
-    });
+    const auto lead = std::ranges::find_if(
+        kLeads, [&text](const Lead& l) { return text.starts_with(l.opens); });
     if (lead == kLeads.end()) break;
     const std::size_t end = text.find(lead->closes, lead->opens.size());
     if (end == std::string_view::npos) return false;

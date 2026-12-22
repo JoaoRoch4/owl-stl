@@ -96,8 +96,8 @@ class signal<void(Args...), Capacity> {
     {
       std::unique_lock lock(mutex_);
       const auto end = connections_.begin() + count_;
-      const auto found = std::ranges::find(connections_.begin(), end, slot,
-                                           &Connection::slot);
+      const auto found =
+          std::ranges::find(connections_.begin(), end, slot, &Connection::slot);
       if (found == end) return false;
       worker = found->worker;
       std::ranges::move(found + 1, end, found);  // The order stays.
@@ -140,10 +140,10 @@ class signal<void(Args...), Capacity> {
         to.slot(args...);
         continue;
       }
-      to.worker->post([slot = to.slot,
-                       held = std::tuple<std::decay_t<Args>...>(args...)] {
-        std::apply(slot, held);
-      });
+      to.worker->post(
+          [slot = to.slot, held = std::tuple<std::decay_t<Args>...>(args...)] {
+            std::apply(slot, held);
+          });
     }
     {
       const std::scoped_lock lock(mutex_);

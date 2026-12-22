@@ -31,8 +31,8 @@ image::Size fitted(image::Size shown, std::uint32_t side) {
 
 }  // namespace
 
-texture::KtxTexResult decode(std::span<const std::byte> file, std::uint32_t side,
-                             GlCompression compression) {
+texture::KtxTexResult decode(std::span<const std::byte> file,
+                             std::uint32_t side, GlCompression compression) {
   if (texture::KtxImg::looksLike(file)) {
     auto ktx = texture::KtxImg::read({file.begin(), file.end()});
     if (!ktx) return std::unexpected{std::move(ktx.error())};
@@ -41,8 +41,9 @@ texture::KtxTexResult decode(std::span<const std::byte> file, std::uint32_t side
 
   auto decoder = image::open(file);
   if (!decoder) {
-    return std::unexpected{texture::Error{.kind = texture::ErrorKind::kPicture,
-                                          .message = std::move(decoder.error().message)}};
+    return std::unexpected{
+        texture::Error{.kind = texture::ErrorKind::kPicture,
+                       .message = std::move(decoder.error().message)}};
   }
   const image::Size stored = (*decoder)->size();
   const image::Orientation orientation = (*decoder)->orientation();
@@ -50,19 +51,22 @@ texture::KtxTexResult decode(std::span<const std::byte> file, std::uint32_t side
   // The stored picture is read at the size that turns into shown: its axes
   // swapped when the orientation turns it a quarter.
   const bool quarter = image::shown({1, 2}, orientation).width == 2;
-  const image::Size out = quarter ? image::Size{shown.height, shown.width} : shown;
+  const image::Size out =
+      quarter ? image::Size{shown.height, shown.width} : shown;
   auto read = (*decoder)->read({0, 0, stored.width, stored.height}, out);
   if (!read) {
-    return std::unexpected{texture::Error{.kind = texture::ErrorKind::kPicture,
-                                          .message = std::move(read.error().message)}};
+    return std::unexpected{
+        texture::Error{.kind = texture::ErrorKind::kPicture,
+                       .message = std::move(read.error().message)}};
   }
   image::Pixels level = image::turned(std::move(*read), orientation);
 
   std::vector<texture::Level> made;
   while (true) {
-    made.push_back(texture::Level{.width = static_cast<std::uint32_t>(level.size.width),
-                                  .height = static_cast<std::uint32_t>(level.size.height),
-                                  .bytes = texture::levels::packed(level)});
+    made.push_back(
+        texture::Level{.width = static_cast<std::uint32_t>(level.size.width),
+                       .height = static_cast<std::uint32_t>(level.size.height),
+                       .bytes = texture::levels::packed(level)});
     if (level.size.width == 1 && level.size.height == 1) break;
     level = texture::levels::next(level);
   }
