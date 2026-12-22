@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
-// owl::texture over the libktx: the encoder (UASTC + RDO, then zstd) and
-// the transcoder (UASTC to ASTC 4x4 or RGBA8, one table per block).
+// owl::texture over the libktx: the encoder (UASTC + RDO, then zstd), the
+// file of levels already encoded (store), and the transcoder (UASTC to ASTC
+// 4x4 or RGBA8, one table per block; ASTC 4x4 decoded to RGBA8).
 #include <ktx.h>
 
 #include <algorithm>
@@ -29,6 +30,8 @@ namespace {
 // values as the app's scene graph takes them). The number, not Vulkan's
 // header: this library never sees Vulkan.
 constexpr ktx_uint32_t kVkFormatRgba8 = 37;
+// VK_FORMAT_ASTC_4x4_UNORM_BLOCK: 16 bytes a 4x4 block, linear like RGBA8.
+constexpr ktx_uint32_t kVkFormatAstc4x4 = 157;
 
 // A KTX2 file's first 12 bytes: «KTX 20»\r\n\x1A\n.
 constexpr std::array<std::uint8_t, 12> kMagic{0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32,
@@ -58,6 +61,15 @@ const ktx_uint8_t* asKtx(std::span<const std::byte> bytes) {
   return std::bit_cast<const ktx_uint8_t*>(bytes.data());
 }
 
+// The bytes one level of format takes at width x height: a partial ASTC
+// block is a whole one.
+std::size_t levelBytes(Gpu format, std::uint32_t width, std::uint32_t height) {
+  if (format == Gpu::kAstc4x4) {
+    return std::size_t{(width + 3) / 4} * ((height + 3) / 4) * 16;
+  }
+  return std::size_t{width} * height * 4;
+}
+
 // The file, read: zstd undone, the levels in the libktx's memory.
 Result<Ktx2> load(std::span<const std::byte> ktx2,
                                 ktxTextureCreateFlags flags) {
@@ -83,6 +95,17 @@ std::size_t KtxTex::byteCount() const {
   std::size_t total = 0;
   for (const auto& level : levels_) total += level.bytes.size();
   return total;
+}
+
+std::vector<owl::image::Pixels> pyramid(owl::image::Pixels pixels) {
+  std::vector<owl::image::Pixels> made;
+  if (pixels.empty()) return made;
+  const auto count = levels::count(static_cast<std::uint32_t>(pixels.size.width),
+                                   static_cast<std::uint32_t>(pixels.size.height));
+  made.reserve(count);
+  made.push_back(std::move(pixels));
+  while (made.size() < count) made.push_back(levels::next(made.back()));
+  return made;
 }
 
 KtxImg::KtxImg(std::vector<std::byte> bytes, owl::image::Size size)
@@ -164,6 +187,81 @@ KtxImgResult KtxImg::encode(const owl::image::Pixels& pixels,
   return KtxImg{{view.begin(), view.end()}, pixels.size};
 }
 
+KtxImgResult KtxImg::store(const KtxTex& texture, int zstd_level) {
+  const auto levels = texture.levels();
+  if (levels.empty() || levels.front().width == 0 || levels.front().height == 0) {
+    return failure(ErrorKind::kEmpty, "no levels");
+  }
+  // A pyramid's top: GL's sizes, each level's bytes its format's.
+  const std::uint32_t width = levels.front().width;
+  const std::uint32_t height = levels.front().height;
+  if (levels.size() > levels::count(width, height)) {
+    return failure(ErrorKind::kEncode, "more levels than the pyramid has");
+  }
+  std::uint32_t w = width;
+  std::uint32_t h = height;
+  for (std::size_t i = 0; i < levels.size(); ++i) {
+    const Level& level = levels[i];
+    if (level.width != w || level.height != h) {
+      return failure(ErrorKind::kEncode,
+                     std::format("level {} is {}x{}, not {}x{}", i, level.width,
+                                 level.height, w, h));
+    }
+    if (level.bytes.size() != levelBytes(texture.format(), w, h)) {
+      return failure(ErrorKind::kEncode,
+                     std::format("level {} has {} bytes, not {}", i,
+                                 level.bytes.size(),
+                                 levelBytes(texture.format(), w, h)));
+    }
+    w = levels::half(w);
+    h = levels::half(h);
+  }
+
+  ktxTextureCreateInfo info{};
+  info.vkFormat =
+      texture.format() == Gpu::kAstc4x4 ? kVkFormatAstc4x4 : kVkFormatRgba8;
+  info.baseWidth = width;
+  info.baseHeight = height;
+  info.baseDepth = 1;
+  info.numDimensions = 2;
+  info.numLevels = static_cast<ktx_uint32_t>(levels.size());
+  info.numLayers = 1;
+  info.numFaces = 1;
+  info.isArray = KTX_FALSE;
+  info.generateMipmaps = KTX_FALSE;
+  ktxTexture2* raw = nullptr;
+  if (const auto code =
+          ktxTexture2_Create(&info, KTX_TEXTURE_CREATE_ALLOC_STORAGE, &raw);
+      code != KTX_SUCCESS) {
+    return failure(ErrorKind::kEncode, "ktxTexture2_Create", code);
+  }
+  const Ktx2 file{raw};
+  auto* base = ktxTexture(file.get());
+  for (std::size_t i = 0; i < levels.size(); ++i) {
+    const auto& bytes = levels[i].bytes;
+    if (const auto code = ktxTexture_SetImageFromMemory(
+            base, static_cast<ktx_uint32_t>(i), 0, 0, asKtx(bytes), bytes.size());
+        code != KTX_SUCCESS) {
+      return failure(ErrorKind::kEncode, std::format("level {}", i), code);
+    }
+  }
+  if (const auto code = ktxTexture2_DeflateZstd(
+          file.get(), static_cast<ktx_uint32_t>(std::clamp(zstd_level, 1, 22)));
+      code != KTX_SUCCESS) {
+    return failure(ErrorKind::kEncode, "zstd", code);
+  }
+  ktx_uint8_t* written = nullptr;
+  ktx_size_t size = 0;
+  if (const auto code = ktxTexture_WriteToMemory(base, &written, &size);
+      code != KTX_SUCCESS) {
+    return failure(ErrorKind::kEncode, "write", code);
+  }
+  const KtxBytes owned{written};
+  const auto view = std::as_bytes(std::span{owned.get(), size});
+  return KtxImg{{view.begin(), view.end()},
+                {static_cast<int>(width), static_cast<int>(height)}};
+}
+
 KtxImgResult KtxImg::read(std::vector<std::byte> bytes) {
   auto texture = load(bytes, KTX_TEXTURE_CREATE_NO_FLAGS);
   if (!texture) return std::unexpected{std::move(texture.error())};
@@ -176,14 +274,26 @@ KtxTexResult KtxImg::transcode(Gpu format, std::uint32_t side) const {
   auto texture = load(bytes_, KTX_TEXTURE_CREATE_LOAD_IMAGE_DATA_BIT);
   if (!texture) return std::unexpected{std::move(texture.error())};
   ktxTexture2* loaded = texture->get();
+  // What the levels are once this is done.
+  Gpu made_as = format;
   if (ktxTexture2_NeedsTranscoding(loaded)) {
     const auto target = format == Gpu::kAstc4x4 ? KTX_TTF_ASTC_4x4_RGBA : KTX_TTF_RGBA32;
     if (const auto code = ktxTexture2_TranscodeBasis(loaded, target, 0);
         code != KTX_SUCCESS) {
       return failure(ErrorKind::kTranscode, "transcode", code);
     }
+  } else if (loaded->vkFormat == kVkFormatAstc4x4) {
+    // An encode of the app's own: sent as it is, or decoded (astcenc).
+    if (format == Gpu::kRgba8) {
+      if (const auto code = ktxTexture2_DecodeAstc(loaded); code != KTX_SUCCESS) {
+        return failure(ErrorKind::kTranscode, "ASTC decode", code);
+      }
+    }
+  } else if (loaded->vkFormat == kVkFormatRgba8) {
+    // Plain pixels: no GPU format to make of them here.
+    made_as = Gpu::kRgba8;
   } else {
-    return failure(ErrorKind::kCorrupt, "not a UASTC file");
+    return failure(ErrorKind::kCorrupt, "neither UASTC, ASTC 4x4 nor RGBA8");
   }
   auto* base = ktxTexture(loaded);
 
@@ -212,7 +322,7 @@ KtxTexResult KtxImg::transcode(Gpu format, std::uint32_t side) const {
                                .height = std::max(1U, loaded->baseHeight >> i),
                                .bytes = {level.begin(), level.end()}});
   }
-  return KtxTex{format, std::move(made)};
+  return KtxTex{made_as, std::move(made)};
 }
 
 }  // namespace owl::texture
