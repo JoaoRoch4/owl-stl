@@ -51,22 +51,56 @@ void thread<QThread>::run() {
 
 namespace owl::external::qt::async {
 
+namespace {
+
+/** This thread's LoopWatch, for LoopEvent. */
+thread_local LoopWatch* current_watch = nullptr;
+
+}  // namespace
+
 LoopWatch::LoopWatch(std::string_view name, std::chrono::milliseconds limit)
-    : member_(name, owl::async::Kind::kLoop) {
+    : member_(name, owl::async::Kind::kLoop), limit_(limit) {
   QAbstractEventDispatcher* loop = QAbstractEventDispatcher::instance();
   if (loop == nullptr) return;
+  current_watch = this;
   // Direct: both are said on this thread, which destroys this.
   awake_ = QObject::connect(
-      loop, &QAbstractEventDispatcher::awake, loop,
-      [this, limit] { member_.begin("events", limit); }, Qt::DirectConnection);
+      loop, &QAbstractEventDispatcher::awake, loop, [this] { work(); },
+      Qt::DirectConnection);
   block_ = QObject::connect(
-      loop, &QAbstractEventDispatcher::aboutToBlock, loop,
-      [this] { member_.end(); }, Qt::DirectConnection);
+      loop, &QAbstractEventDispatcher::aboutToBlock, loop, [this] { rest(); },
+      Qt::DirectConnection);
 }
 
 LoopWatch::~LoopWatch() {
+  if (current_watch == this) current_watch = nullptr;
   QObject::disconnect(awake_);
   QObject::disconnect(block_);
+}
+
+void LoopWatch::work() {
+  busy_ = true;
+  member_.begin("events", limit_);
+}
+
+void LoopWatch::rest() {
+  busy_ = false;
+  member_.end();
+}
+
+LoopEvent::LoopEvent() : watch_(current_watch) {
+  // Between awake and aboutToBlock, or inside another event: counted already.
+  if (watch_ == nullptr) return;
+  if (watch_->busy_) {
+    watch_ = nullptr;
+  } else {
+    watch_->work();
+  }
+}
+
+LoopEvent::~LoopEvent() {
+  // Gone meanwhile, if the event ended the app.
+  if (watch_ != nullptr && watch_ == current_watch) watch_->rest();
 }
 
 }  // namespace owl::external::qt::async
