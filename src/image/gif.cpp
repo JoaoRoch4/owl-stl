@@ -134,8 +134,8 @@ class Composer {
       // Browsers clear to transparent, not to the background color.
       const Rect cleared = clip(rect_, canvas_.size);
       for (int y = cleared.y; y < cleared.y + cleared.height; ++y) {
-        std::memset(canvas_.row(y) + static_cast<std::size_t>(cleared.x) * 4,
-                    0, static_cast<std::size_t>(cleared.width) * 4);
+        std::memset(canvas_.row(y) + static_cast<std::size_t>(cleared.x) * 4, 0,
+                    static_cast<std::size_t>(cleared.width) * 4);
       }
     } else if (disposal_ == DISPOSE_PREVIOUS && !saved_.empty()) {
       canvas_ = std::move(saved_);
@@ -346,11 +346,8 @@ class GifDecoder final : public Decoder {
 
 class GifAnimation final : public Animation {
  public:
-  GifAnimation(std::span<const std::byte> file, GifStream stream,
-               Survey found)
-      : file_(file),
-        stream_(std::move(stream)),
-        composer_(stream_.screen()) {
+  GifAnimation(std::span<const std::byte> file, GifStream stream, Survey found)
+      : file_(file), stream_(std::move(stream)), composer_(stream_.screen()) {
     size_ = stream_.screen();
     frames_ = found.frames;
     loops_ = found.loops;

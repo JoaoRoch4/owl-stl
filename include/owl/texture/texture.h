@@ -93,7 +93,8 @@ class KtxTex {
  * level averaged down to half the one before (GL's sizes), as encode()
  * makes it. For an encoder of the app's own (one on the GPU).
  */
-[[nodiscard]] std::vector<owl::image::Pixels> pyramid(owl::image::Pixels pixels);
+[[nodiscard]] std::vector<owl::image::Pixels> pyramid(
+    owl::image::Pixels pixels);
 
 /**
  * A picture as a KTX2 file, the bytes of a thumbnail on the disk: the whole
@@ -107,8 +108,8 @@ class KtxImg {
    * level made from the one before. Slow (the encoder): never on a thread
    * that shows things.
    */
-  [[nodiscard]] static KtxImgResult encode(
-      const owl::image::Pixels& pixels, EncodeOptions options = {});
+  [[nodiscard]] static KtxImgResult encode(const owl::image::Pixels& pixels,
+                                           EncodeOptions options = {});
   /**
    * texture's levels kept as they are (ASTC 4x4 or RGBA8, an encode the app
    * made itself), compressed by zstd at zstd_level (1 to 22; 3 takes a
@@ -121,8 +122,7 @@ class KtxImg {
   /** Whether bytes start as a KTX2 file does (its 12-byte identifier). */
   [[nodiscard]] static bool looksLike(std::span<const std::byte> bytes);
   /** bytes taken as a KTX2 file: the header is read, no level is. */
-  [[nodiscard]] static KtxImgResult read(
-      std::vector<std::byte> bytes);
+  [[nodiscard]] static KtxImgResult read(std::vector<std::byte> bytes);
 
   /** The base level's size, from the header. */
   [[nodiscard]] owl::image::Size size() const { return size_; }
@@ -136,8 +136,7 @@ class KtxImg {
    * to RGBA8 when format is RGBA8; an RGBA8 one is sent as RGBA8 (the
    * KtxTex says which). A file cut short or broken is an error here.
    */
-  [[nodiscard]] KtxTexResult transcode(
-      Gpu format, std::uint32_t side) const;
+  [[nodiscard]] KtxTexResult transcode(Gpu format, std::uint32_t side) const;
 
  private:
   KtxImg(std::vector<std::byte> bytes, owl::image::Size size);

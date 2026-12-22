@@ -131,8 +131,7 @@ class AvifAnimation final : public Animation {
     frames_ = decoder_->imageCount;
     // repetitionCount: how many times it repeats after the first play, or
     // AVIF_REPETITION_COUNT_INFINITE (-1) / _UNKNOWN (-2), both forever.
-    loops_ = decoder_->repetitionCount >= 0 ? decoder_->repetitionCount + 1
-                                            : 0;
+    loops_ = decoder_->repetitionCount >= 0 ? decoder_->repetitionCount + 1 : 0;
   }
 
   std::expected<Frame, Error> next() override {

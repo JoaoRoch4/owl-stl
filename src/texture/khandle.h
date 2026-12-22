@@ -26,10 +26,11 @@ struct FreeWith {
 using Ktx2 = std::unique_ptr<ktxTexture2, FreeWith<ktxTexture2_Destroy>>;
 
 /** A buffer the libktx allocated with malloc (ktxTexture_WriteToMemory). */
-using KtxBytes = std::unique_ptr<ktx_uint8_t,
-                                 FreeWith<[](ktx_uint8_t* bytes) noexcept {
-                                   std::free(bytes);  // NOLINT(cppcoreguidelines-no-malloc): the libktx's malloc
-                                 }>>;
+using KtxBytes =
+    std::unique_ptr<ktx_uint8_t, FreeWith<[](ktx_uint8_t* bytes) noexcept {
+                      std::free(bytes);  // NOLINT(cppcoreguidelines-no-malloc):
+                                         // the libktx's malloc
+                    }>>;
 
 }  // namespace owl::texture
 
