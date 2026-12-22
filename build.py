@@ -8,6 +8,7 @@ OWL_VKL. Every library lands in libs/<target>-<type>/ (the user, the same day:
 
   vkl       libvkl.a        Vulkan (owl::vk); never for Android, by design
   vkg       libvkg.a        OpenGL ES 3.2 (owl::gl)
+  glesk     libglesk.a      a GLES context and GPU thread, over vkg (owl::glesk)
   core      libowl.a        owl::log, owl::async
   term      libowl-term-print.a
   serial    libowl-serial.a
@@ -105,6 +106,8 @@ PARTS = (
     Part("vkl", ("OWL_VKL", "OWL_VK"), ("vkl",), android=False,
          std_print=True),
     Part("vkg", ("OWL_VKL", "OWL_GL"), ("vkg",), (("OpenGL ES 3.2", "GLES3/gl32.h"),)),
+    Part("glesk", ("OWL_VKL", "OWL_GL", "OWL_GLESK"), ("glesk",),
+         (("EGL", "EGL/egl.h"),), parts=("vkg",)),
     Part("serial", ("OWL_SERIAL",), ("owl-serial",),
          (("reflect-cpp", "rfl/msgpack.hpp"), ("msgpack-c", "msgpack.h"))),
     Part("term", ("OWL_TERM",), ("owl-term-print",),

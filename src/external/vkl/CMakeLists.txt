@@ -4,6 +4,9 @@
 # volk: libvkl.a), owl::gl is vkg (the vkpipe way on OpenGL ES 3.2:
 # libvkg.a). Headers in include/owl/vk/ and include/owl/gl/, which alias the
 # namespaces: owl::vk is ::vkl and owl::gl is ::vkg.
+# owl::glesk (the user, 2026-12-22: "Da mesma forma que tem glk faça glesk") is
+# glesk, a GLES context and a thread of its own over vkg (libglesk.a), in
+# include/owl/glesk/.
 #
 # Like owl::qt-core it never comes through vcpkg (a port build can't fetch,
 # and vkl fetches its own Vulkan-Headers, VMA, volk and stb), so an app takes
@@ -29,12 +32,16 @@ string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" owl_vkl_version
 # needed where shaders are compiled, so it is off unless asked.
 option(OWL_VK "owl::vk: vkl, the Vulkan library (libvkl.a)" ON)
 option(OWL_GL "owl::gl: vkg, the GLES 3.2 runtime (libvkg.a), needs GLES3/gl32.h" ON)
+include(CMakeDependentOption)
+cmake_dependent_option(OWL_GLESK
+    "owl::glesk: glesk, a GLES context and GPU thread over vkg (libglesk.a), needs EGL"
+    ON OWL_GL OFF)
 option(OWL_VKC "vkl's vkc: shader files and compilers on SPIRV-Tools (libvkc.a)" OFF)
 
 # The commit of Upper-Level-Vulkan these headers were written against.
-# f639ff8: vkg's ASTC 4x4 and mip levels (2026-12-20), for owl::texture.
-set(OWL_VKL_COMMIT f639ff8e57cd82dfe995bfcda93be32f6e7089b9 CACHE STRING
-    "Upper-Level-Vulkan commit for owl::vk and owl::gl")
+# bd930b8: glesk, and vkg::init from several threads (2026-12-22).
+set(OWL_VKL_COMMIT bd930b8e0a86f2c0f0547112e5e82573fa3c355b CACHE STRING
+    "Upper-Level-Vulkan commit for owl::vk, owl::gl and owl::glesk")
 
 include(FetchContent)
 # vkl's own switches: a library only, no test, no bench.
@@ -42,6 +49,9 @@ set(VKL_BUILD_TESTS OFF)
 set(VKL_BUILD_BENCH OFF)
 set(VKL_VKC ${OWL_VKC})
 set(VKL_VKG ${OWL_GL})
+if(NOT OWL_GLESK)
+    set(VKL_GLESK OFF)
+endif()   # else vkl's own default: on where it finds EGL and GLES (checked below)
 FetchContent_Declare(vkl
     GIT_REPOSITORY https://github.com/JoaoRoch4/Upper-Level-Vulkan.git
     GIT_TAG ${OWL_VKL_COMMIT}
@@ -51,6 +61,12 @@ FetchContent_MakeAvailable(vkl)
 if(OWL_GL AND NOT TARGET vkl::vkg)
     message(FATAL_ERROR "owl::gl: vkl built no vkg (no GLES3/gl32.h found); "
         "pass -DOWL_GL=OFF or point CMAKE_PREFIX_PATH at the GLES headers")
+endif()
+
+if(OWL_GLESK AND NOT TARGET vkl::glesk)
+    message(FATAL_ERROR "owl::glesk: vkl built no glesk (EGL or the GLES "
+        "library not found); pass -DOWL_GLESK=OFF or point CMAKE_PREFIX_PATH "
+        "at them")
 endif()
 
 # Each owl name is an interface over vkl's library, with owl's headers and the
@@ -73,10 +89,14 @@ endif()
 if(OWL_GL)
     owl_vkl_target(gl vkl::vkg)
 endif()
+if(OWL_GLESK)
+    owl_vkl_target(glesk vkl::glesk)
+    target_link_libraries(owl-glesk INTERFACE owl::gl)   # its header includes owl/gl/gl.h
+endif()
 
 # Inside owl-stl's own build: each header compiled on its own.
 if(owl_vkl_root STREQUAL CMAKE_SOURCE_DIR)
-    foreach(name vk gl)
+    foreach(name vk gl glesk)
         if(TARGET owl-${name})
             add_library(owl-${name}-header OBJECT ${name}/header.cpp)
             target_link_libraries(owl-${name}-header PRIVATE owl::${name})
