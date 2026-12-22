@@ -19,10 +19,13 @@
 #include <deque>
 #include <mutex>
 #include <stop_token>
+#include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 
 #include "owl/async/task.h"
+#include "owl/async/thread.h"
 
 namespace owl::async {
 
@@ -52,6 +55,13 @@ class Worker {
    * starting a thread for each task of a slow trickle.
    */
   explicit Worker(std::chrono::milliseconds linger = kLinger);
+  /**
+   * The same with the thread's name, as the system, the watchdog
+   * (owl::async) and its reports show it; each task is a piece of work
+   * there, so one that hangs is told by this name.
+   */
+  explicit Worker(std::string_view name,
+                  std::chrono::milliseconds linger = kLinger);
   ~Worker();
   Worker(const Worker&) = delete;
   Worker& operator=(const Worker&) = delete;
@@ -88,13 +98,14 @@ class Worker {
   mutable std::mutex mutex_;
   std::condition_variable_any wake_;
   std::condition_variable_any done_;
-  std::deque<Task> queue_;   // Under mutex_.
-  std::uint64_t added_ = 0;  // Under mutex_.
-  std::uint64_t ran_ = 0;    // Under mutex_.
-  std::jthread thread_;      // Under mutex_.
-  bool closed_ = false;      // Under mutex_.
+  std::deque<Task> queue_;                   // Under mutex_.
+  std::uint64_t added_ = 0;                  // Under mutex_.
+  std::uint64_t ran_ = 0;                    // Under mutex_.
+  owl::async::thread<std::jthread> thread_;  // Under mutex_.
+  bool closed_ = false;                      // Under mutex_.
   bool idle_ended_ = false;  // Under mutex_: thread_ returned from run().
   const std::chrono::milliseconds linger_;
+  const std::string name_;
 };
 
 }  // namespace owl::async

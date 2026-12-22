@@ -81,6 +81,20 @@ if(TARGET owl::owl)
         $<BUILD_INTERFACE:${owl_qt_root}/include>)
     target_link_libraries(owl-qt-log PUBLIC owl::owl Qt6::Core)
     list(APPEND owl_qt_targets owl-qt-log)
+
+    # owl::qt-async: owl::async::thread<QThread>, the pool's task and the
+    # event loop that owl::async's watchdog counts (the user,
+    # 2026-12-22: "você põe a JThread e a QThread na STL").
+    add_library(owl-qt-async STATIC async/thread.cpp)
+    add_library(owl::qt-async ALIAS owl-qt-async)
+    set_target_properties(owl-qt-async PROPERTIES
+        EXPORT_NAME qt-async
+        OWL_VERSION "${owl_qt_version}")
+    target_compile_features(owl-qt-async PUBLIC cxx_std_23)
+    target_include_directories(owl-qt-async PUBLIC
+        $<BUILD_INTERFACE:${owl_qt_root}/include>)
+    target_link_libraries(owl-qt-async PUBLIC owl::owl Qt6::Core)
+    list(APPEND owl_qt_targets owl-qt-async)
 endif()
 
 # Inside owl-stl's own build: -O3 like the rest of the library, and its

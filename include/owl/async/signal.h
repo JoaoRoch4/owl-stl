@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: BSD-3-Clause
-// owl::thread::signal: owl::HTalk for several threads (the user, 2026-12-15:
+// owl::async::signal: owl::HTalk for several threads (the user, 2026-12-15:
 // "Tambem adiciona owl::thread::signal"; an HTalk between threads). A slot
 // connected with an owl::async::Worker runs on that worker's thread, with
 // the arguments copied, as a Qt::QueuedConnection; one connected without
 // runs at once on the thread that says, as a Qt::DirectConnection. Like
 // HTalk, nothing allocates: the slots are HDelegates kept in place, and a
 // queued call is an owl::async::Task, its capture inline.
-#ifndef OWL_THREAD_SIGNAL_H
-#define OWL_THREAD_SIGNAL_H
+#ifndef OWL_ASYNC_SIGNAL_H
+#define OWL_ASYNC_SIGNAL_H
 
 #include <algorithm>
 #include <array>
@@ -21,7 +21,7 @@
 #include "owl/async/worker.h"
 #include "owl/hdelegate.h"
 
-namespace owl::thread {
+namespace owl::async {
 
 /** A signal of the function type Signature (`void(int)`): see below. */
 template <typename Signature, std::size_t Capacity = 8>
@@ -216,6 +216,6 @@ class signal<void(Args...), Capacity> {
   mutable std::size_t saying_ = 0;  // Under mutex_: says under way.
 };
 
-}  // namespace owl::thread
+}  // namespace owl::async
 
-#endif  // OWL_THREAD_SIGNAL_H
+#endif  // OWL_ASYNC_SIGNAL_H

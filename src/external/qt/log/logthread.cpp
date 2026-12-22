@@ -10,6 +10,8 @@
 #include <thread>
 #include <utility>
 
+#include "owl/async/registry.h"
+#include "owl/async/thread.h"
 #include "owl/external/qt/log/logger.h"
 
 namespace owl::external::qt::log {
@@ -40,7 +42,8 @@ void LogThread::flush() {
 void LogThread::push(const Record& record) {
   bool wake = false;
   bool direct = false;
-  std::jthread ended;  // One that ended idle: joined here, off the lock.
+  owl::async::thread<std::jthread>
+      ended;  // One that ended idle: joined here, off the lock.
   {
     const std::scoped_lock lock(mutex_);
     direct = closed_;
@@ -56,7 +59,8 @@ void LogThread::push(const Record& record) {
         idle_ended_ = false;
       }
       if (!thread_.joinable()) {
-        thread_ = std::jthread([this](std::stop_token stop) { run(stop); });
+        thread_ = owl::async::thread<std::jthread>::create(
+            "log", [this](std::stop_token stop) { run(stop); });
         wake = false;  // A new thread looks at the queue first.
       }
     }
@@ -91,7 +95,13 @@ void LogThread::run(const std::stop_token& stop) {
     std::deque<Record> batch;
     batch.swap(queue_);
     lock.unlock();
-    for (const Record& record : batch) target_(record);
+    {
+      const owl::async::Busy busy("log");
+      for (const Record& record : batch) {
+        owl::async::heartbeat();
+        target_(record);
+      }
+    }
     lock.lock();
     delivered_ += batch.size();
     done_.notify_all();
@@ -100,7 +110,7 @@ void LogThread::run(const std::stop_token& stop) {
 }
 
 void LogThread::end(bool for_good) {
-  std::jthread thread;
+  owl::async::thread<std::jthread> thread;
   {
     const std::scoped_lock lock(mutex_);
     if (for_good) closed_ = true;
@@ -108,7 +118,7 @@ void LogThread::end(bool for_good) {
     idle_ended_ = false;
   }
   // The thread takes the lines queued before it saw the request.
-  thread.request_stop();
+  thread.ask_to_die();
   if (thread.joinable()) thread.join();
   // A line queued after the thread's last look: delivered here.
   std::deque<Record> rest;
