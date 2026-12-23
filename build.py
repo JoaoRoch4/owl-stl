@@ -119,6 +119,7 @@ PARTS = (
     Part("image", ("OWL_IMAGE",), ("owl-image",), IMAGE_HEADERS),
     Part("texture", ("OWL_TEXTURE",), ("owl-texture",), (("libktx", "ktx.h"),),
          parts=("core", "image", "vkg")),
+    Part("sdl", ("OWL_SDL",), ("owl-sdl",), parts=("core",), android=False),
     Part("qt", ("OWL_QT",), ("owl-qt-core", "owl-qt-image", "owl-qt-log",
           "owl-qt-async"), parts=("core",), qt=True),
 )
