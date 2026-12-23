@@ -30,7 +30,7 @@
 # apart and off by default too (OWL_TERM): owl::term-print, the colors and
 # lines of a terminal stream on vcpkg's termcolor (credited in NOTICE).
 cmake_minimum_required(VERSION 3.21)
-project(owl VERSION 0.29.0 LANGUAGES CXX)
+project(owl VERSION 0.30.0 LANGUAGES CXX)
 # For clangd (build/compile_commands.json).
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -49,6 +49,8 @@ option(OWL_QT
     "owl::qt-core: the Qt part that compiles (src/external/qt), needs Qt 6" OFF)
 option(OWL_VKL
     "owl::vk, owl::gl and owl::glesk: Upper-Level-Vulkan's vkl, vkg and glesk (src/external/vkl)" OFF)
+option(OWL_SDL
+    "owl::sdl: windows, events and GLES/Vulkan surfaces on SDL3 (src/external/sdl)" OFF)
 option(OWL_IMAGE
     "owl::image: picture decoders on libjpeg-turbo and friends (src/image)" OFF)
 option(OWL_TEXTURE
@@ -109,6 +111,13 @@ endif()
 # src/external/vkl from source, like src/external/qt).
 if(OWL_VKL)
     add_subdirectory(src/external/vkl)
+endif()
+
+# owl::sdl (the user, 2026-12-23: "você vai ter que ampliar a STL com as
+# funções do SDL3"): SDL3 is fetched only when asked and the app has none;
+# never installed (apps take src/external/sdl from source, like the vkl).
+if(OWL_SDL)
+    add_subdirectory(src/external/sdl)
 endif()
 
 # owl::image (the user, 2026-12-15: "o código que depende de lib png, lib
