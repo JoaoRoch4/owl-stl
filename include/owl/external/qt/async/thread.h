@@ -170,20 +170,50 @@ class LoopEvent {
   LoopEvent(const LoopEvent&) = delete;
   LoopEvent& operator=(const LoopEvent&) = delete;
 
+  /**
+   * What Qt does with the event isn't over with its delivery: the work goes
+   * on until the loop next blocks.
+   */
+  void go_on() { watch_ = nullptr; }
+
  private:
   LoopWatch* watch_; /**< The one told of this event; null for none. */
 };
 
-/** App (a QCoreApplication or one of its kinds) whose LoopWatch sees every
- * event: WatchedApp<QGuiApplication> app(argc, argv). */
+/** An application that comes to the front and leaves it (QGuiApplication). */
+template <typename App>
+concept HasState = requires {
+  { App::applicationState() } -> std::same_as<Qt::ApplicationState>;
+};
+
+/** Whether event has just brought App to the front. */
+template <typename App>
+[[nodiscard]] bool came_to_front(QEvent::Type /*event*/) {
+  return false;
+}
+template <HasState App>
+[[nodiscard]] bool came_to_front(QEvent::Type event) {
+  return event == QEvent::ApplicationStateChange &&
+         App::applicationState() == Qt::ApplicationActive;
+}
+
+/**
+ * App (a QCoreApplication or one of its kinds) whose LoopWatch sees every
+ * event: WatchedApp<QGuiApplication> app(argc, argv). The return to the front
+ * too: Qt says it with a signal after the event, outside of it, and the work
+ * apps hang on that signal was seen by nobody until 0.29.0.
+ */
 template <std::derived_from<QCoreApplication> App>
 class WatchedApp : public App {
  public:
   using App::App;
 
   bool notify(QObject* receiver, QEvent* event) override {
-    const LoopEvent at;
-    return App::notify(receiver, event);
+    LoopEvent at;
+    const QEvent::Type type = event->type();
+    const bool taken = App::notify(receiver, event);
+    if (came_to_front<App>(type)) at.go_on();
+    return taken;
   }
 };
 

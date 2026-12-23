@@ -14,6 +14,7 @@
 #include <type_traits>
 #include <utility>
 
+#include "owl/async/errand.h"
 #include "owl/async/worker.h"
 
 namespace owl::external::qt::async {
@@ -68,6 +69,16 @@ owl::async::Posted run(owl::async::Worker& worker, QObject* context, Work work,
         std::invoke(work);
         deliver(context, std::move(done));
       });
+}
+
+/**
+ * The same on an errand: a question to Android (a JNI call whose answer is
+ * another process's) and what to do with the answer, on context's thread.
+ */
+template <typename Work, typename Done>
+void run(owl::async::Errand& errand, QObject* context, Work work, Done done) {
+  static_cast<void>(
+      run(errand.worker(), context, std::move(work), std::move(done)));
 }
 
 }  // namespace owl::external::qt::async

@@ -25,8 +25,6 @@ Worker::~Worker() { close(); }
 
 Posted Worker::post(Task task) {
   bool wake = false;
-  owl::async::thread<std::jthread>
-      ended;  // One that ended idle: joined here, off the lock.
   {
     const detail::plain_lock lock(mutex_);
     if (!closed_) {
@@ -35,13 +33,17 @@ Posted Worker::post(Task task) {
       wake = queue_.empty();
       queue_.push_back(std::move(task));
       ++added_;
-      if (idle_ended_) {
-        ended = std::move(thread_);
-        idle_ended_ = false;
-      }
-      if (!thread_.joinable()) {
+      if (idle_ended_ || !thread_.joinable()) {
+        // One that ended idle is joined by the next, never here: the caller
+        // may be the GUI thread, and a thread that has returned still has
+        // its leave to take (on Android, of the Java machine).
         thread_ = owl::async::thread<std::jthread>::create(
-            name_, [this](std::stop_token stop) { run(stop); });
+            name_, [this, ended = std::move(thread_)](
+                       const std::stop_token& stop) mutable {
+              ended.finish();
+              run(stop);
+            });
+        idle_ended_ = false;
         wake = false;  // A new thread looks at the queue first.
       }
     }

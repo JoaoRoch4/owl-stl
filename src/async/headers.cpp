@@ -2,6 +2,7 @@
 // owl::async's locks checked when owl-stl itself is built; never linked.
 #include <thread>
 
+#include "owl/async/errand.h"  // IWYU pragma: keep
 #include "owl/async/mutex.h"
 
 namespace {
