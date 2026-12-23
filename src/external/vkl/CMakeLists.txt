@@ -39,8 +39,10 @@ cmake_dependent_option(OWL_GLESK
 option(OWL_VKC "vkl's vkc: shader files and compilers on SPIRV-Tools (libvkc.a)" OFF)
 
 # The commit of Upper-Level-Vulkan these headers were written against.
-# 851696c: its GPU threads and locks are owl::async's, and Slang (2026-12-22).
-set(OWL_VKL_COMMIT 851696caee8729177c1f11606d190ae88ab402d0 CACHE STRING
+# 3668bb6: vkqt, the vkl inside Qt (its own VKL_VKQT, off; needs OWL_VKC), and
+# two builds of one shader at once no longer read a half-written .spv
+# (2026-12-23).
+set(OWL_VKL_COMMIT 3668bb61ed8d1ef38d231586fd5eca85b52354bf CACHE STRING
     "Upper-Level-Vulkan commit for owl::vk, owl::gl and owl::glesk")
 
 # vkl's threads and locks are owl::async's (the user, 2026-12-22: "Usar a stl
