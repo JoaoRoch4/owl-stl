@@ -24,6 +24,9 @@ add_library(owl-fileinfo STATIC
     file.cpp
     fileinfowindowmodel.cpp
     video/videoinfowindowmodel.cpp
+    video/shot.cpp
+    image/imageinfowindowmodel.cpp
+    image/place.cpp
     # The one tag reader (owl/fileinfo/tags.h), and a GIF's XMP extension,
     # which no library reads; its TagLib and Exiv2 parts come below.
     tags.cpp
@@ -118,8 +121,10 @@ if(OWL_EXIV2)
     target_sources(owl-fileinfo PRIVATE
         exiv2/xmp.h
         exiv2/xmp.cpp
+        exiv2/imageprobe.cpp
     )
 else()
+    target_sources(owl-fileinfo PRIVATE image/imagenone.cpp)
     message(WARNING "owl::fileinfo: OWL_EXIV2 is OFF: EXIF, IPTC and "
         "XMP (camera, GPS, rating, tags) never show, as if no file had them")
 endif()

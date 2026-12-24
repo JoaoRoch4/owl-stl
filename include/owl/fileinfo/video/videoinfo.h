@@ -15,6 +15,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "owl/fileinfo/present.h"
@@ -118,6 +119,8 @@ struct Tags {
   std::optional<std::string> comment;
   std::optional<std::string> copyright;
   std::optional<std::string> encoder; /**< The software that wrote it. */
+  /** Every other one the container has, by FFmpeg's names, in its order. */
+  std::vector<std::pair<std::string, std::string>> others;
 };
 
 /** A cover picture (mp4 covr, an attached picture stream). */
