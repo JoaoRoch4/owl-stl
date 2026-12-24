@@ -16,7 +16,7 @@ namespace owl {
 
 /**
  * One of owl::texture::Gpu, with what the GL needs to know of it. What a GPU
- * samples, so kAstc4x4 or kRgba8: kAstc6x6 comes only from a file that has it
+ * samples, so kAstc4x4 or kRgba8: kAstc6x6 and kAstc8x8 come only from a file that has them
  * (KtxTex::format()).
  */
 class GlCompression {

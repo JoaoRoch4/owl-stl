@@ -30,6 +30,8 @@ enum class Gpu : std::uint8_t {
    * samples 4x4 samples it too.
    */
   kAstc6x6,
+  /** 16 bytes an 8x8 block, half of 6x6's (GL_COMPRESSED_RGBA_ASTC_8x8). */
+  kAstc8x8,
 };
 
 /** One mip level, rows from the top (as a QImage's). */
@@ -106,12 +108,13 @@ class KtxTex {
     owl::image::Pixels pixels);
 
 /**
- * pixels (RGBA8, premultiplied) and their pyramid as blocks (kAstc4x4 or
- * kAstc6x6) on the CPU, by astcenc at its fastest, for KtxImg::store(). A
+ * pixels (RGBA8, premultiplied) and their pyramid as blocks (kAstc4x4,
+ * kAstc6x6 or kAstc8x8) on the CPU, by astcenc at its fastest, for KtxImg::store(). A
  * 768x432 picture took 30 to 330 ms on one core of a PC, against 2.3 to 4.6 s
  * for encode()'s UASTC with RDO. In 4x4 it comes out sharper than that (36 to
  * 62 dB, not 35 to 51) in a file up to 40% larger; in 6x6, a third to a half
- * smaller than 4x4 (31 to 52 dB). For many pictures at once, one a thread
+ * smaller than 4x4 (31 to 52 dB); in 8x8, half of 6x6 for some 3 dB less (42 to
+ * 50 dB on photos, 27 on a painting; 2026-12-24). For many pictures at once, one a thread
  * (the user, 2026-12-24: "fica só criando thumbnails com 100% do
  * processador"), so one thread each unless told otherwise. Any thread,
  * several at a time.
@@ -158,7 +161,7 @@ class KtxImg {
   /**
    * The levels as format, from the smallest whose longer side is at least
    * side (the base when side is larger, or 0) down to the file's last. A
-   * UASTC file is transcoded; an ASTC one is sent as it is, 6x6 too, or
+   * UASTC file is transcoded; an ASTC one is sent as it is, 6x6 and 8x8 too, or
    * decoded to RGBA8 when format is RGBA8; an RGBA8 one is sent as RGBA8 (the
    * KtxTex says which). A file cut short or broken is an error here.
    */

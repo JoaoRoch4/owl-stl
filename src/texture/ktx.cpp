@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <cstring>
 #include <format>
+#include <optional>
 #include <span>
 #include <string>
 #include <thread>
@@ -34,6 +35,8 @@ constexpr ktx_uint32_t kVkFormatRgba8 = 37;
 constexpr ktx_uint32_t kVkFormatAstc4x4 = 157;
 // VK_FORMAT_ASTC_6x6_UNORM_BLOCK: the same bytes for 36 pixels, not 16.
 constexpr ktx_uint32_t kVkFormatAstc6x6 = 165;
+// VK_FORMAT_ASTC_8x8_UNORM_BLOCK: and for 64.
+constexpr ktx_uint32_t kVkFormatAstc8x8 = 171;
 
 // The pixels a block's side covers; 1, no blocks.
 constexpr std::uint32_t blockSide(Gpu format) {
@@ -42,6 +45,8 @@ constexpr std::uint32_t blockSide(Gpu format) {
       return 4;
     case Gpu::kAstc6x6:
       return 6;
+    case Gpu::kAstc8x8:
+      return 8;
     case Gpu::kRgba8:
       break;
   }
@@ -54,10 +59,33 @@ constexpr ktx_uint32_t vkFormatOf(Gpu format) {
       return kVkFormatAstc4x4;
     case Gpu::kAstc6x6:
       return kVkFormatAstc6x6;
+    case Gpu::kAstc8x8:
+      return kVkFormatAstc8x8;
     case Gpu::kRgba8:
       break;
   }
   return kVkFormatRgba8;
+}
+
+// The ASTC blocks of an app's own encode (KtxImg::store()); none otherwise.
+constexpr std::optional<Gpu> astcOf(ktx_uint32_t vk_format) {
+  for (const Gpu blocks : {Gpu::kAstc4x4, Gpu::kAstc6x6, Gpu::kAstc8x8}) {
+    if (vkFormatOf(blocks) == vk_format) return blocks;
+  }
+  return std::nullopt;
+}
+
+constexpr ktx_uint32_t packOf(Gpu blocks) {
+  switch (blocks) {
+    case Gpu::kAstc6x6:
+      return KTX_PACK_ASTC_BLOCK_DIMENSION_6x6;
+    case Gpu::kAstc8x8:
+      return KTX_PACK_ASTC_BLOCK_DIMENSION_8x8;
+    case Gpu::kAstc4x4:
+    case Gpu::kRgba8:
+      break;
+  }
+  return KTX_PACK_ASTC_BLOCK_DIMENSION_4x4;
 }
 
 // A KTX2 file's first 12 bytes: «KTX 20»\r\n\x1A\n.
@@ -270,9 +298,7 @@ KtxTexResult compress(const owl::image::Pixels& pixels, Gpu blocks,
   ktxAstcParams params{};
   params.structSize = sizeof(params);
   params.threadCount = static_cast<ktx_uint32_t>(std::max(threads, 1));
-  params.blockDimension = blocks == Gpu::kAstc6x6
-                              ? KTX_PACK_ASTC_BLOCK_DIMENSION_6x6
-                              : KTX_PACK_ASTC_BLOCK_DIMENSION_4x4;
+  params.blockDimension = packOf(blocks);
   params.mode = KTX_PACK_ASTC_ENCODER_MODE_LDR;
   params.qualityLevel = KTX_PACK_ASTC_QUALITY_LEVEL_FASTEST;
   if (const auto code = ktxTexture2_CompressAstcEx(texture.get(), &params);
@@ -415,14 +441,10 @@ KtxTexResult KtxImg::transcode(Gpu format, std::uint32_t side) const {
         code != KTX_SUCCESS) {
       return failure(ErrorKind::kTranscode, "transcode", code);
     }
-  } else if (loaded->vkFormat == kVkFormatAstc4x4 ||
-             loaded->vkFormat == kVkFormatAstc6x6) {
+  } else if (const auto blocks = astcOf(loaded->vkFormat)) {
     // An encode of the app's own: sent as it is, or decoded (astcenc), and
     // then only the levels asked for.
-    if (format != Gpu::kRgba8) {
-      made_as =
-          loaded->vkFormat == kVkFormatAstc6x6 ? Gpu::kAstc6x6 : Gpu::kAstc4x4;
-    }
+    if (format != Gpu::kRgba8) made_as = *blocks;
     if (format == Gpu::kRgba8) {
       if (const auto first = firstLevel(*loaded, side); first > 0) {
         auto small = levelsFrom(loaded, first);
@@ -440,7 +462,7 @@ KtxTexResult KtxImg::transcode(Gpu format, std::uint32_t side) const {
     made_as = Gpu::kRgba8;
   } else {
     return failure(ErrorKind::kCorrupt,
-                   "neither UASTC, ASTC 4x4 or 6x6, nor RGBA8");
+                   "neither UASTC, ASTC 4x4, 6x6 or 8x8, nor RGBA8");
   }
   auto made = levelsOut(loaded, firstLevel(*loaded, side));
   if (!made) return std::unexpected{std::move(made.error())};
