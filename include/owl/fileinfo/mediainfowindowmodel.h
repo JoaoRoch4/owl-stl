@@ -5,6 +5,7 @@
 
 #include "owl/attributes.h"
 #include "owl/fileinfo/fileinfowindowmodel.h"
+#include "owl/fileinfo/image/imageinfo.h"
 
 namespace owl::fileinfo {
 
@@ -39,8 +40,18 @@ class MediaInfoWindowModel : public FileInfoWindowModel {
   virtual void ShowComment();
   virtual void ShowTagsSubMenu();
 
+  // What the shot says, a picture's or a video's (image::ImageInfoData).
+  [[nodiscard]] static bool HasCamera(const image::ImageInfoData& shot);
+  [[nodiscard]] static bool HasPlace(const image::ImageInfoData& shot);
+  virtual void ShowCamera(const image::ImageInfoData& shot);
+  virtual void ShowPlace(const image::ImageInfoData& shot);
+  virtual void ShowMetadata(const image::ImageInfoData& shot);
+
   // Non-virtual on purpose: fixed flow for every media type (Template
   // Method).
+  void ShowCameraIfHave(const image::ImageInfoData& shot);
+  void ShowPlaceIfHave(const image::ImageInfoData& shot);
+  void ShowMetadataIfHave(const image::ImageInfoData& shot);
   void ShowCommentIfHave();
   void ShowTagsSubMenuIfHave();
 

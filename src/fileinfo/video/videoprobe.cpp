@@ -17,14 +17,17 @@ extern "C" {
 #include <libavutil/stereo3d.h>
 }
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
 #include <numeric>
 #include <span>
 #include <string>
+#include <string_view>
 
 #include "../ffmpeg/avinput.h"
+#include "owl/fileinfo/present.h"
 
 namespace owl::fileinfo::video {
 
@@ -98,6 +101,39 @@ Container containerOf(const AVFormatContext& context) {
   return container;
 }
 
+/** What a field of Tags or of Container has: not said twice. */
+bool isKnownTag(std::string_view key) {
+  constexpr std::array<std::string_view, 23> kKnown{"title",
+                                                    "subtitle",
+                                                    "artist",
+                                                    "director",
+                                                    "composer",
+                                                    "album_artist",
+                                                    "show",
+                                                    "season_number",
+                                                    "episode_id",
+                                                    "network",
+                                                    "description",
+                                                    "synopsis",
+                                                    "genre",
+                                                    "date",
+                                                    "year",
+                                                    "comment",
+                                                    "copyright",
+                                                    "encoder",
+                                                    "creation_time",
+                                                    "timecode",
+                                                    "major_brand",
+                                                    "minor_version",
+                                                    "compatible_brands"};
+  std::string name(key);
+  std::ranges::transform(name, name.begin(), [](char c) {
+    return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+  });
+  // The OwlView's own (QTMP_TAGS...) are readTags()'s.
+  return name.starts_with("qtmp_") || std::ranges::contains(kKnown, name);
+}
+
 Tags tagsOf(const AVDictionary* metadata) {
   Tags tags{
       .title = av::tag(metadata, "title"),
@@ -116,9 +152,17 @@ Tags tagsOf(const AVDictionary* metadata) {
       .comment = av::tag(metadata, "comment"),
       .copyright = av::tag(metadata, "copyright"),
       .encoder = av::tag(metadata, "encoder"),
+      .others = {},
   };
   if (!tags.synopsis) tags.synopsis = av::tag(metadata, "synopsis");
   if (!tags.date) tags.date = av::tag(metadata, "year");
+  const AVDictionaryEntry* entry = nullptr;
+  while ((entry = av_dict_iterate(metadata, entry)) != nullptr) {
+    if (isKnownTag(entry->key)) continue;
+    if (auto text = presentText(entry->value)) {
+      tags.others.emplace_back(entry->key, std::move(*text));
+    }
+  }
   return tags;
 }
 

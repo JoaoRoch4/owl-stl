@@ -8,9 +8,11 @@ namespace owl::fileinfo::video {
 
 VideoInfoWindowModel::VideoInfoWindowModel(FileInfoData file,
                                            MediaInfoData media,
-                                           VideoInfoData video)
+                                           VideoInfoData video,
+                                           image::ImageInfoData shot)
     : MediaInfoWindowModel(std::move(file), std::move(media)),
-      video_(std::move(video)) {}
+      video_(std::move(video)),
+      shot_(std::move(shot)) {}
 
 /**
  * The whole window, in the order the prototype shows it: what plays first
@@ -25,8 +27,11 @@ int VideoInfoWindowModel::Show() {
   ShowTracksSectionIfHave();
   ShowMovieSectionIfHave();
   ShowContainerSectionIfHave();
+  ShowCameraIfHave(shot_);
+  ShowPlaceIfHave(shot_);
   ShowCommentIfHave();
   ShowTagsSubMenuIfHave();
+  ShowMetadataIfHave(shot_);
   ShowFileSectionIfHave();
   return shown();
 }

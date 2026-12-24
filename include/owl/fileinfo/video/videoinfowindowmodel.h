@@ -3,7 +3,10 @@
 #ifndef OWL_FILEINFO_VIDEO_VIDEOINFOWINDOWMODEL_H
 #define OWL_FILEINFO_VIDEO_VIDEOINFOWINDOWMODEL_H
 
+#include <optional>
+
 #include "owl/attributes.h"
+#include "owl/fileinfo/image/imageinfo.h"
 #include "owl/fileinfo/mediainfowindowmodel.h"
 #include "owl/fileinfo/video/videoinfo.h"
 
@@ -16,12 +19,14 @@ namespace owl::fileinfo::video {
  */
 class VideoInfoWindowModel : public MediaInfoWindowModel {
  public:
+  /** shot: shotOf() the video; empty, no camera, place nor metadata. */
   VideoInfoWindowModel(FileInfoData file, MediaInfoData media,
-                       VideoInfoData video);
+                       VideoInfoData video, image::ImageInfoData shot = {});
 
   /**
    * The header, then Video, Colour and HDR, Tracks, Movie, Container,
-   * the comment, the tags and File: each only when it has a field.
+   * Camera, Place, the comment, the tags, Metadata and File: each only when
+   * it has a field.
    */
   int Show() override;
   void ShowSubTitle() override;
@@ -102,6 +107,7 @@ class VideoInfoWindowModel : public MediaInfoWindowModel {
 
  private:
   VideoInfoData video_;
+  image::ImageInfoData shot_;
 };
 
 /**
@@ -110,6 +116,15 @@ class VideoInfoWindowModel : public MediaInfoWindowModel {
  * A sidecar's XMP or the post's tags add to it before the model gets it.
  */
 [[nodiscard]] MediaInfoData mediaInfoOf(const VideoInfoData& video);
+
+/**
+ * What took the video, where, and all else it says of itself (the user,
+ * 2026-12-24: "vídeo dá para combinar o exiv2 com o FFmpeg"): FFmpeg's tags
+ * that no field has, and exiv2's reading of the same file, which has the
+ * word where both know a field.
+ */
+[[nodiscard]] image::ImageInfoData shotOf(
+    const VideoInfoData& video, std::optional<image::ImageInfoData> exiv2);
 
 }  // namespace owl::fileinfo::video
 

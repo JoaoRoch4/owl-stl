@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "owl/fileinfo/file.h"
+#include "owl/fileinfo/image/imageinfo.h"
 #include "owl/fileinfo/present.h"
 #include "owl/fileinfo/video/videoinfo.h"
 
@@ -29,9 +30,13 @@ enum class Section {
   kTracks,    /**< Audio, subtitle and data tracks. */
   kMovie,     /**< The movie's and the series' tags. */
   kContainer, /**< The container: duration, chapters, attachments. */
+  kPicture,   /**< A picture's size, date and author. */
+  kCamera,    /**< What took it, and how. */
+  kPlace,     /**< Where it was taken. */
   kComment,
   kTags,
-  kFile, /**< What the file system knows. */
+  kMetadata, /**< All else the file says of itself. */
+  kFile,     /**< What the file system knows. */
 };
 
 /** Every field a model can show; each is one Show*() of the interfaces. */
@@ -115,6 +120,40 @@ enum class Field {
   kAudioTrack,
   kSubtitleTrack,
   kDataTrack,
+  // Picture (image::ImageInfoWindowModel).
+  kTaken,
+  kOrientation,
+  kColorSpace,
+  // Camera: a picture's, or a phone's video's.
+  kCameraMaker,
+  kCameraModel,
+  kLens,
+  kExposureTime,
+  kAperture,
+  kIso,
+  kFocalLength,
+  kFocalLength35,
+  kExposureBias,
+  kExposureMode,
+  kMetering,
+  kFlash,
+  kWhiteBalance,
+  kLightSource,
+  kSubjectDistance,
+  kScene,
+  kFocusPoint,
+  kDigitalZoom,
+  kSerialNumber,
+  // Place.
+  kCoordinates, /**< const image::Place*. */
+  kAltitude,
+  kDirection,
+  kSpot,
+  kCity,
+  kRegion,
+  kCountry,
+  // Metadata, one a datum: const image::Detail*, which has its own label.
+  kDetail,
 };
 
 /** A picture's size. */
@@ -130,16 +169,15 @@ struct Dimensions {
  * model's data (valid while Show() runs) for what the UI lays out itself
  * (a track, a chapter, the tags).
  */
-using FieldValue =
-    std::variant<std::string, std::int64_t, double, bool, Fraction, Dimensions,
-                 std::chrono::microseconds,
-                 std::chrono::system_clock::time_point, Kind, video::ScanType,
-                 video::ColorRange, video::HdrFormat,
-                 const std::vector<std::string>*, const video::Chapter*,
-                 const video::Attachment*, const video::Program*,
-                 const video::Cover*, const video::MasteringDisplay*,
-                 const video::DolbyVision*, const video::AudioTrack*,
-                 const video::SubtitleTrack*, const video::DataTrack*>;
+using FieldValue = std::variant<
+    std::string, std::int64_t, double, bool, Fraction, Dimensions,
+    std::chrono::microseconds, std::chrono::system_clock::time_point, Kind,
+    video::ScanType, video::ColorRange, video::HdrFormat,
+    const std::vector<std::string>*, const video::Chapter*,
+    const video::Attachment*, const video::Program*, const video::Cover*,
+    const video::MasteringDisplay*, const video::DolbyVision*,
+    const video::AudioTrack*, const video::SubtitleTrack*,
+    const video::DataTrack*, const image::Place*, const image::Detail*>;
 
 }  // namespace owl::fileinfo
 
