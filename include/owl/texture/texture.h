@@ -24,6 +24,12 @@ namespace owl::texture {
 enum class Gpu : std::uint8_t {
   kAstc4x4, /**< 16 bytes a 4x4 block (GL_COMPRESSED_RGBA_ASTC_4x4). */
   kRgba8,   /**< 4 bytes a pixel: for a GPU with no ASTC. */
+  /**
+   * 16 bytes a 6x6 block (GL_COMPRESSED_RGBA_ASTC_6x6): under half of 4x4's,
+   * for a little sharpness. Only what compress() made it is; a GPU that
+   * samples 4x4 samples it too.
+   */
+  kAstc6x6,
 };
 
 /** One mip level, rows from the top (as a QImage's). */
@@ -100,15 +106,18 @@ class KtxTex {
     owl::image::Pixels pixels);
 
 /**
- * pixels (RGBA8, premultiplied) and their pyramid as ASTC 4x4 on the CPU, by
- * astcenc at its fastest, for KtxImg::store(). A 768x432 picture took 30 to
- * 330 ms on one core of a PC, against 2.3 to 4.6 s for encode()'s UASTC with
- * RDO, and came out sharper (36 to 62 dB, not 35 to 51); the file is up to
- * 40% larger. For many pictures at once, one a thread (the user, 2026-12-24:
- * "fica só criando thumbnails com 100% do processador"), so one thread each
- * unless told otherwise. Any thread, several at a time.
+ * pixels (RGBA8, premultiplied) and their pyramid as blocks (kAstc4x4 or
+ * kAstc6x6) on the CPU, by astcenc at its fastest, for KtxImg::store(). A
+ * 768x432 picture took 30 to 330 ms on one core of a PC, against 2.3 to 4.6 s
+ * for encode()'s UASTC with RDO. In 4x4 it comes out sharper than that (36 to
+ * 62 dB, not 35 to 51) in a file up to 40% larger; in 6x6, a third to a half
+ * smaller than 4x4 (31 to 52 dB). For many pictures at once, one a thread
+ * (the user, 2026-12-24: "fica só criando thumbnails com 100% do
+ * processador"), so one thread each unless told otherwise. Any thread,
+ * several at a time.
  */
 [[nodiscard]] KtxTexResult compress(const owl::image::Pixels& pixels,
+                                    Gpu blocks = Gpu::kAstc4x4,
                                     int threads = 1);
 
 /**
@@ -126,7 +135,7 @@ class KtxImg {
   [[nodiscard]] static KtxImgResult encode(const owl::image::Pixels& pixels,
                                            EncodeOptions options = {});
   /**
-   * texture's levels kept as they are (ASTC 4x4 or RGBA8, an encode the app
+   * texture's levels kept as they are (ASTC or RGBA8, an encode the app
    * made itself), compressed by zstd at zstd_level (1 to 22; 3 takes a
    * fifth of the time of 18 on ASTC, for 8% more bytes). The levels must be
    * a pyramid's top: each next one half the one before (GL's rule), each
@@ -149,8 +158,8 @@ class KtxImg {
   /**
    * The levels as format, from the smallest whose longer side is at least
    * side (the base when side is larger, or 0) down to the file's last. A
-   * UASTC file is transcoded; an ASTC 4x4 one is sent as it is, or decoded
-   * to RGBA8 when format is RGBA8; an RGBA8 one is sent as RGBA8 (the
+   * UASTC file is transcoded; an ASTC one is sent as it is, 6x6 too, or
+   * decoded to RGBA8 when format is RGBA8; an RGBA8 one is sent as RGBA8 (the
    * KtxTex says which). A file cut short or broken is an error here.
    */
   [[nodiscard]] KtxTexResult transcode(Gpu format, std::uint32_t side) const;
