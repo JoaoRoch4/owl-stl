@@ -42,6 +42,46 @@
           ]
         }
       ]
+    },
+    "image": {
+      "description": "owl::image: the picture decoders",
+      "dependencies": [
+        "giflib",
+        {
+          "name": "libavif",
+          "default-features": false,
+          "features": [
+            "dav1d"
+          ]
+        },
+        "libjpeg-turbo",
+        {
+          "name": "libjxl",
+          "default-features": false
+        },
+        "libpng",
+        {
+          "name": "libraw",
+          "default-features": false
+        },
+        {
+          "name": "libwebp",
+          "default-features": false,
+          "features": [
+            "simd"
+          ]
+        },
+        "lunasvg"
+      ]
+    },
+    "texture": {
+      "description": "owl::texture: KTX2 files, on the libktx (with image and OWL_VKL)",
+      "dependencies": [
+        {
+          "name": "ktx",
+          "default-features": false
+        }
+      ]
     }
   }
 }
