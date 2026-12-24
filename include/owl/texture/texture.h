@@ -100,6 +100,18 @@ class KtxTex {
     owl::image::Pixels pixels);
 
 /**
+ * pixels (RGBA8, premultiplied) and their pyramid as ASTC 4x4 on the CPU, by
+ * astcenc at its fastest, for KtxImg::store(). A 768x432 picture took 30 to
+ * 330 ms on one core of a PC, against 2.3 to 4.6 s for encode()'s UASTC with
+ * RDO, and came out sharper (36 to 62 dB, not 35 to 51); the file is up to
+ * 40% larger. For many pictures at once, one a thread (the user, 2026-12-24:
+ * "fica só criando thumbnails com 100% do processador"), so one thread each
+ * unless told otherwise. Any thread, several at a time.
+ */
+[[nodiscard]] KtxTexResult compress(const owl::image::Pixels& pixels,
+                                    int threads = 1);
+
+/**
  * A picture as a KTX2 file, the bytes of a thumbnail on the disk: the whole
  * mip pyramid in UASTC with RDO, or levels already in the GPU's format
  * (store()), the levels compressed by zstd.

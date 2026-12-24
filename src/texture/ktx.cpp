@@ -160,6 +160,47 @@ Result<Ktx2> levelsFrom(ktxTexture2* texture, ktx_uint32_t first) {
   return small;
 }
 
+// pixels and their pyramid as a texture still to be compressed, each level
+// averaged down from the one before it.
+Result<Ktx2> plain(const owl::image::Pixels& pixels) {
+  if (pixels.empty()) return failure(ErrorKind::kEmpty, "no pixels");
+  const auto width = static_cast<std::uint32_t>(pixels.size.width);
+  const auto height = static_cast<std::uint32_t>(pixels.size.height);
+  const auto count = levels::count(width, height);
+  auto texture = blank(kVkFormatRgba8, width, height, count);
+  if (!texture) return texture;
+  auto* base = ktxTexture(texture->get());
+  owl::image::Pixels level;
+  const owl::image::Pixels* from = &pixels;
+  for (ktx_uint32_t i = 0; i < count; ++i) {
+    if (i > 0) {
+      level = levels::next(*from);
+      from = &level;
+    }
+    const auto bytes = levels::packed(*from);
+    if (const auto code = ktxTexture_SetImageFromMemory(
+            base, i, 0, 0, std::bit_cast<const ktx_uint8_t*>(bytes.data()),
+            bytes.size());
+        code != KTX_SUCCESS) {
+      return failure(ErrorKind::kEncode, std::format("level {}", i), code);
+    }
+  }
+  return texture;
+}
+
+// loaded's levels from first down, copied out.
+Result<std::vector<Level>> levelsOut(ktxTexture2* loaded, ktx_uint32_t first) {
+  std::vector<Level> made;
+  for (ktx_uint32_t i = first; i < loaded->numLevels; ++i) {
+    const auto level = levelData(loaded, i);
+    if (!level) return std::unexpected{level.error()};
+    made.push_back(Level{.width = std::max(1U, loaded->baseWidth >> i),
+                         .height = std::max(1U, loaded->baseHeight >> i),
+                         .bytes = {level->begin(), level->end()}});
+  }
+  return made;
+}
+
 }  // namespace
 
 KtxTex::KtxTex(Gpu format, std::vector<Level> levels)
@@ -191,6 +232,25 @@ std::vector<owl::image::Pixels> pyramid(owl::image::Pixels pixels) {
   return made;
 }
 
+KtxTexResult compress(const owl::image::Pixels& pixels, int threads) {
+  auto made = plain(pixels);
+  if (!made) return std::unexpected{std::move(made.error())};
+  const Ktx2 texture = std::move(*made);
+  ktxAstcParams params{};
+  params.structSize = sizeof(params);
+  params.threadCount = static_cast<ktx_uint32_t>(std::max(threads, 1));
+  params.blockDimension = KTX_PACK_ASTC_BLOCK_DIMENSION_4x4;
+  params.mode = KTX_PACK_ASTC_ENCODER_MODE_LDR;
+  params.qualityLevel = KTX_PACK_ASTC_QUALITY_LEVEL_FASTEST;
+  if (const auto code = ktxTexture2_CompressAstcEx(texture.get(), &params);
+      code != KTX_SUCCESS) {
+    return failure(ErrorKind::kEncode, "ASTC", code);
+  }
+  auto levels = levelsOut(texture.get(), 0);
+  if (!levels) return std::unexpected{std::move(levels.error())};
+  return KtxTex{Gpu::kAstc4x4, std::move(*levels)};
+}
+
 KtxImg::KtxImg(std::vector<std::byte> bytes, owl::image::Size size)
     : bytes_(std::move(bytes)), size_(size) {}
 
@@ -204,45 +264,10 @@ bool KtxImg::looksLike(std::span<const std::byte> bytes) {
 
 KtxImgResult KtxImg::encode(const owl::image::Pixels& pixels,
                             EncodeOptions options) {
-  if (pixels.empty()) return failure(ErrorKind::kEmpty, "no pixels");
-  const auto width = static_cast<std::uint32_t>(pixels.size.width);
-  const auto height = static_cast<std::uint32_t>(pixels.size.height);
-  ktxTextureCreateInfo info{};
-  info.vkFormat = kVkFormatRgba8;
-  info.baseWidth = width;
-  info.baseHeight = height;
-  info.baseDepth = 1;
-  info.numDimensions = 2;
-  info.numLevels = levels::count(width, height);
-  info.numLayers = 1;
-  info.numFaces = 1;
-  info.isArray = KTX_FALSE;
-  info.generateMipmaps = KTX_FALSE;
-  ktxTexture2* raw = nullptr;
-  if (const auto code =
-          ktxTexture2_Create(&info, KTX_TEXTURE_CREATE_ALLOC_STORAGE, &raw);
-      code != KTX_SUCCESS) {
-    return failure(ErrorKind::kEncode, "ktxTexture2_Create", code);
-  }
-  const Ktx2 texture{raw};
+  auto made = plain(pixels);
+  if (!made) return std::unexpected{std::move(made.error())};
+  const Ktx2 texture = std::move(*made);
   auto* base = ktxTexture(texture.get());
-
-  // The pyramid, each level averaged down from the one before it.
-  owl::image::Pixels level;
-  const owl::image::Pixels* from = &pixels;
-  for (ktx_uint32_t i = 0; i < info.numLevels; ++i) {
-    if (i > 0) {
-      level = levels::next(*from);
-      from = &level;
-    }
-    const auto bytes = levels::packed(*from);
-    if (const auto code = ktxTexture_SetImageFromMemory(
-            base, i, 0, 0, std::bit_cast<const ktx_uint8_t*>(bytes.data()),
-            bytes.size());
-        code != KTX_SUCCESS) {
-      return failure(ErrorKind::kEncode, std::format("level {}", i), code);
-    }
-  }
 
   ktxBasisParams params{};
   params.structSize = sizeof(params);
@@ -378,15 +403,9 @@ KtxTexResult KtxImg::transcode(Gpu format, std::uint32_t side) const {
   } else {
     return failure(ErrorKind::kCorrupt, "neither UASTC, ASTC 4x4 nor RGBA8");
   }
-  std::vector<Level> made;
-  for (ktx_uint32_t i = firstLevel(*loaded, side); i < loaded->numLevels; ++i) {
-    const auto level = levelData(loaded, i);
-    if (!level) return std::unexpected{level.error()};
-    made.push_back(Level{.width = std::max(1U, loaded->baseWidth >> i),
-                         .height = std::max(1U, loaded->baseHeight >> i),
-                         .bytes = {level->begin(), level->end()}});
-  }
-  return KtxTex{made_as, std::move(made)};
+  auto made = levelsOut(loaded, firstLevel(*loaded, side));
+  if (!made) return std::unexpected{std::move(made.error())};
+  return KtxTex{made_as, std::move(*made)};
 }
 
 }  // namespace owl::texture
