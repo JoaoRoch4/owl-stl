@@ -1,0 +1,192 @@
+name: Build
+
+# Compiles every library of this repository with build.py, vkl's with them
+# (the user, 2026-12-24: "Faz um workflow no gh pra compilar a stl"): on Linux
+# all the parts, for Android the ones that need no library of their own. The
+# .a files stay on the run as artifacts. There are no tests here: they are the
+# OwlView's (its Tests workflow).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: &sources
+      - 'include/**'
+      - 'src/**'
+      - 'cmake/**'
+      - 'CMakeLists.txt'
+      - 'build.py'
+      - 'vcpkg.json'
+      - 'vcpkg-configuration.json'
+      - '.github/triplets/**'
+      - '.github/qt-download.py'
+      - '.github/workflows/build.yml'
+  pull_request:
+    paths: *sources
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  LLVM: '23'  # The phone's and the OwlView's.
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60  # The first run compiles vcpkg's libraries.
+    env:
+      QT_VERSION: '6.12.1'
+      VCPKG_BINARY_SOURCES: 'clear;files,${{ github.workspace }}/vcpkg-archives,readwrite'
+      VCPKG_DISABLE_METRICS: '1'
+    steps:
+      - uses: actions/checkout@v7
+
+      # Beside clang: nasm for vcpkg's codecs, the GLES and EGL headers of
+      # owl::gl and owl::glesk, Wayland's for owl::sdl, what Qt Gui's CMake
+      # package looks for, and 7-Zip for Qt's archives.
+      - name: clang ${{ env.LLVM }} and the system's headers
+        run: |
+          curl -fsSL --retry 5 https://apt.llvm.org/llvm-snapshot.gpg.key |
+            sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc >/dev/null
+          codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
+          echo "deb http://apt.llvm.org/$codename/ llvm-toolchain-$codename-$LLVM main" |
+            sudo tee "/etc/apt/sources.list.d/llvm-$LLVM.list" >/dev/null
+          sudo rm -f /var/lib/man-db/auto-update
+          net=(-o Acquire::http::Timeout=20 -o Acquire::Retries=5)
+          sudo apt-get "${net[@]}" update -qq
+          sudo apt-get "${net[@]}" install -y --no-install-recommends \
+            "clang-$LLVM" "lld-$LLVM" ninja-build ccache nasm 7zip pkg-config \
+            libgl-dev libgles-dev libegl-dev libxkbcommon-dev libwayland-dev \
+            wayland-protocols libdecor-0-dev
+          echo "CC=clang-$LLVM" >> "$GITHUB_ENV"
+          echo "CXX=clang++-$LLVM" >> "$GITHUB_ENV"
+
+      - name: Qt's cache
+        id: qt
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/Qt
+          key: qt-${{ env.QT_VERSION }}-${{ hashFiles('.github/qt-download.py') }}
+
+      - name: Qt ${{ env.QT_VERSION }} (.github/qt-download.py)
+        run: |
+          [ "$CACHED" = true ] || .github/qt-download.py "$QT_VERSION" "$RUNNER_TEMP/Qt"
+          echo "QT_ROOT_DIR=$RUNNER_TEMP/Qt/$QT_VERSION/gcc_64" >> "$GITHUB_ENV"
+        env:
+          CACHED: ${{ steps.qt.outputs.cache-hit }}
+
+      # Each cache is saved right after what fills it: a red build keeps it.
+      - name: Save Qt's cache
+        if: ${{ steps.qt.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/Qt
+          key: ${{ steps.qt.outputs.cache-primary-key }}
+
+      # At the manifest's baseline: each library's ABI hash covers vcpkg's own
+      # scripts, so a newer vcpkg would compile them all again.
+      - name: vcpkg
+        run: |
+          commit=$(python3 -c 'import json; print(json.load(open("vcpkg-configuration.json"))["default-registry"]["baseline"])')
+          git clone -q --filter=blob:none https://github.com/microsoft/vcpkg "$RUNNER_TEMP/vcpkg"
+          git -C "$RUNNER_TEMP/vcpkg" checkout -q "$commit"
+          "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
+          echo "VCPKG_ROOT=$RUNNER_TEMP/vcpkg" >> "$GITHUB_ENV"
+          mkdir -p vcpkg-archives
+
+      - name: The libraries' cache
+        id: libraries
+        uses: actions/cache/restore@v6
+        with:
+          path: vcpkg-archives
+          key: vcpkg-x64-linux-clang${{ env.LLVM }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', '.github/triplets/**') }}
+          restore-keys: vcpkg-x64-linux-clang${{ env.LLVM }}-
+
+      - name: The libraries (vcpkg)
+        id: install
+        run: |
+          "$VCPKG_ROOT/vcpkg" install --triplet x64-linux \
+            --overlay-triplets="$PWD/.github/triplets" \
+            --x-install-root="$PWD/vcpkg_installed" --clean-after-build \
+            --x-feature=fileinfo --x-feature=term --x-feature=serial \
+            --x-feature=image --x-feature=texture
+
+      - name: Save the libraries' cache
+        if: ${{ steps.libraries.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: vcpkg-archives
+          key: ${{ steps.libraries.outputs.cache-primary-key }}
+
+      # What a stopped install did compile, for the next run to go on from.
+      - name: Save a failed install's libraries
+        if: ${{ failure() && steps.install.outcome == 'failure' && hashFiles('vcpkg-archives/**/*.zip') != '' }}
+        uses: actions/cache/save@v6
+        with:
+          path: vcpkg-archives
+          key: vcpkg-x64-linux-clang${{ env.LLVM }}-failed-${{ github.run_id }}
+
+      - name: ccache's cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ccache
+          key: ccache-linux-clang${{ env.LLVM }}-${{ hashFiles('include/**', 'src/**', 'cmake/**', 'CMakeLists.txt') }}
+          restore-keys: ccache-linux-clang${{ env.LLVM }}-
+
+      # By name: a part whose library is missing fails instead of being left
+      # out.
+      - name: Build (build.py)
+        run: >
+          ./build.py --libs vcpkg_installed
+          --only core,vkl,vkg,glesk,serial,term,fileinfo,image,texture,sdl,qt
+
+      # What build.py doesn't need: every header compiled on its own.
+      - name: Each header on its own
+        run: cmake --build build/linux-release
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: owl-libs-linux-x86_64
+          path: libs/linux-release/*.a
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NDK_VERSION: '30.0.16248370'  # The OwlView's.
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: NDK r30, ninja and ccache
+        run: |
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdk" --licenses >/dev/null || true
+          "$sdk" "ndk;$NDK_VERSION" >/dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+          sudo apt-get -o Acquire::Retries=5 update -qq
+          sudo apt-get install -y --no-install-recommends ninja-build ccache
+
+      - name: ccache's cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ccache
+          key: ccache-android-ndk${{ env.NDK_VERSION }}-${{ hashFiles('include/**', 'src/**', 'cmake/**', 'CMakeLists.txt') }}
+          restore-keys: ccache-android-ndk${{ env.NDK_VERSION }}-
+
+      # The others link the app's own libraries: the OwlView's Build APK
+      # compiles them.
+      - name: Build (build.py --android)
+        run: ./build.py --android --only core,vkg,glesk
+
+      - name: Each header on its own
+        run: cmake --build build/android-release
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: owl-libs-android-arm64
+          path: libs/android-release/*.a
+          if-no-files-found: error
