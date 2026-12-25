@@ -30,7 +30,7 @@
 # apart and off by default too (OWL_TERM): owl::term-print, the colors and
 # lines of a terminal stream on vcpkg's termcolor (credited in NOTICE).
 cmake_minimum_required(VERSION 3.21)
-project(owl VERSION 0.33.0 LANGUAGES CXX)
+project(owl VERSION 0.34.0 LANGUAGES CXX)
 # For clangd (build/compile_commands.json).
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -47,6 +47,8 @@ option(OWL_SERIAL
     "owl::serial: structs to MessagePack and files, on reflect-cpp" OFF)
 option(OWL_QT
     "owl::qt-core: the Qt part that compiles (src/external/qt), needs Qt 6" OFF)
+option(OWL_QT_UI
+    "Owl.Style and Owl.Controls: the QML windows and controls (src/external/qt/ui), needs Qt Quick" OFF)
 option(OWL_VKL
     "owl::vk, owl::gl and owl::glesk: Upper-Level-Vulkan's vkl, vkg and glesk (src/external/vkl)" OFF)
 option(OWL_SDL
@@ -104,6 +106,12 @@ endif()
 # says why), so it is never installed.
 if(OWL_QT)
     add_subdirectory(src/external/qt)
+endif()
+
+# Owl.Style and Owl.Controls, the QML an app of the user's starts from (the
+# user, 2026-12-25: "Os genéricos do app você coloca na STL"). Needs Qt Quick.
+if(OWL_QT_UI)
+    add_subdirectory(src/external/qt/ui)
 endif()
 
 # owl::vk, owl::gl (the user, 2026-12-15: "Owl::vk e owl::gl") and owl::glesk: fetched

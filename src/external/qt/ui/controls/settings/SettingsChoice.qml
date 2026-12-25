@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: BSD-3-Clause
+
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Owl.Controls
+import Owl.Style
+import QtQuick.Controls.Material
+import QtQuick.Layouts
+
+// A settings row with a choice: its label, an optional line, the
+// current option and a chevron; a tap opens the options under it as radio
+// rows (SettingsOption), and picking one closes them. The
+// panel keeps one open at a time (open, toggled).
+ColumnLayout {
+    id: root
+
+    property string label
+    property string subtitle
+    property list<string> options
+    property int current: 0
+    property bool open: false
+
+    signal toggled()
+    signal picked(int index)
+
+    spacing: 0
+
+    AbstractButton {
+        id: header
+
+        objectName: root.objectName + "-header"
+        Layout.fillWidth: true
+        // As tall as the row (the taller of the texts and the value, which
+        // wraps), by the row's own height: bound to the texts', a value that
+        // wraps sized the header in the row's own arranging, and Qt gave up
+        // after two rounds (the phone's log, 2026-12-20: "Detected recursive
+        // rearrange"). The same sizes (a copy measured on the Termux).
+        implicitHeight: Math.max(48, header.implicitContentHeight + 8)
+        leftPadding: 4
+        rightPadding: 4
+        Accessible.name: root.label
+        onClicked: root.toggled()
+
+        background: Rectangle {
+            radius: 6
+            color: header.down ? Theme.currentLineColor : "transparent"
+        }
+
+        contentItem: RowLayout {
+            spacing: 12
+
+            ColumnLayout {
+                id: texts
+
+                objectName: root.objectName + "-texts"
+                Layout.fillWidth: true
+                spacing: 2
+
+                Label {
+                    Layout.fillWidth: true
+                    text: root.label
+                    color: BodyText.color
+                    font: BodyText.font
+                    wrapMode: Text.Wrap
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    visible: root.subtitle !== ""
+                    text: root.subtitle
+                    color: CaptionText.color
+                    font: CaptionText.font
+                    lineHeight: 1.35
+                    wrapMode: Text.Wrap
+                }
+            }
+
+            // The current option, at most a third of the row: a long one
+            // ("Fill when its shape is close (crops up to 12 %)") wraps
+            // instead of squeezing the label and its line to nothing and
+            // drawing over them (the user's print, 2026-11-28). Two fifths
+            // left the texts 169 of a 360 dp row; a third leaves them 192,
+            // more than half (the OwlView's tst_ui_fullscreenfill).
+            Label {
+                id: valueText
+
+                objectName: root.objectName + "-value"
+                Layout.maximumWidth: header.availableWidth / 3
+                text: root.options[root.current] ?? ""
+                color: SmallText.dimColor
+                font: SmallText.font
+                wrapMode: Text.Wrap
+                horizontalAlignment: Text.AlignRight
+            }
+
+            Icon {
+                size: 18
+                source: "../icons/chevron-down.svg"
+                tint: Theme.dimTextColor
+                rotation: root.open ? chevronTurn.anim.turn : 0
+
+                Behavior on rotation {
+                    NumberAnimation {
+                        id: chevronTurn
+
+                        readonly property IconAnim anim: IconAnim {}
+
+                        duration: chevronTurn.anim.duration
+                    }
+                }
+            }
+        }
+    }
+
+    ColumnLayout {
+        Layout.fillWidth: true
+        Layout.topMargin: 2
+        Layout.bottomMargin: 6
+        Layout.leftMargin: 4
+        visible: root.open
+        spacing: 0
+
+        Repeater {
+            model: root.options
+
+            delegate: SettingsOption {
+                id: option
+
+                required property int index
+                required property string modelData
+
+                // "<the choice's objectName>-<index>", for the screen tests.
+                objectName: root.objectName + "-" + option.index
+                Layout.fillWidth: true
+                text: option.modelData
+                chosen: option.index === root.current
+                onClicked: root.picked(option.index)
+            }
+        }
+    }
+}
