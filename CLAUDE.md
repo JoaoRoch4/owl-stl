@@ -137,3 +137,7 @@ A stl tem de funcionar no Windows e no Linux também (o usuário, 2026-12-12: "e
 - Todo arquivo começa com `// SPDX-License-Identifier: BSD-3-Clause`, mas o `LICENSE` do repositório é a GPL-3.0: os dois não batem. Pergunte ao usuário antes de mexer em qualquer um.
 - Código, comentários e documentação em inglês; comentários de documentação em Javadoc (`/** */`, `/**< */`). Um comentário que cita um pedido do usuário leva a data e as palavras dele em português.
 - Namespaces `owl`, `owl::async`, `owl::external::qt::{core,log,async,style,controls}`, `owl::vk`, `owl::gl` e `owl::glesk` (aliases), `owl::sdl`, `owl::fileinfo`, `owl::fileinfo::video`, `owl::serial`, `owl::term::print`, `owl::term::print::color`; guards `OWL_<CAMINHO>_H`; os headers públicos incluídos como `"owl/…"`; cada arquivo inclui os headers da std de que precisa (não há PCH).
+
+## O MCP hello3d
+
+Uma cena 3D que o Claude controla numa sessão na nuvem e mostra por screenshots (`.mcp.json`, código de terceiros em `vendor/`). O fluxo, e o que fazer quando as ferramentas não aparecem: `scripts/hello3d.md`.

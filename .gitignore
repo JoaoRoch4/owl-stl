@@ -73,3 +73,6 @@ Testing/
 
 # Python's bytecode, left by tools/profiling/ when it runs.
 __pycache__/
+
+# The hello3d MCP (scripts/hello3d.md).
+node_modules/
