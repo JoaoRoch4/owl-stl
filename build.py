@@ -122,6 +122,8 @@ PARTS = (
     Part("sdl", ("OWL_SDL",), ("owl-sdl",), parts=("core",), android=False),
     Part("qt", ("OWL_QT",), ("owl-qt-core", "owl-qt-image", "owl-qt-log",
           "owl-qt-async"), parts=("core",), qt=True),
+    Part("ui", ("OWL_QT", "OWL_QT_UI"), ("owl-qt-style", "owl-qt-controls"),
+         parts=("core", "qt"), qt=True),
 )
 SWITCHES = tuple(dict.fromkeys(option for part in PARTS for option in part.options))
 

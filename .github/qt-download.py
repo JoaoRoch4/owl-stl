@@ -3,7 +3,7 @@
 """The desktop Qt straight from download.qt.io, no aqt.
 
 The OwlView's .github/qt-download.py (the user, 2026-12-20: "faz o OwlView
-parar de usar o AQT"), with only the module src/external/qt links: the files
+parar de usar o AQT"), with only the modules src/external/qt links: the files
 of the repository's Updates.xml, each checked against the SHA-1 published
 beside it and unpacked with 7-Zip into <dest>/<version>/gcc_64.
 
@@ -22,10 +22,14 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 REPOSITORY = "https://download.qt.io/online/qtsdkrepository"
-MODULES = ("qtbase", "icu")  # Core and Gui, and the ICU this Qt links.
+# Core and Gui, and the ICU this Qt links; for Owl.Style and Owl.Controls,
+# Quick with its controls, Svg, the shaders' compiler and the translations'.
+MODULES = ("qtbase", "icu", "qtdeclarative", "qtsvg", "qttools")
+ADDONS = ("qtshadertools",)
 FOLDER = "gcc_64"
 INDEX = "linux_x64/desktop/qt6_{tag}/qt6_{tag}"
 PACKAGE = "qt.qt6.{tag}.linux_gcc_64"
+ADDON = "qt.qt6.{tag}.addons.{addon}.linux_gcc_64"
 
 
 def read_url(url: str) -> bytes:
@@ -37,19 +41,21 @@ def archives(version: str) -> list[str]:
     """The modules' archives' URLs."""
     tag = version.replace(".", "")
     base = f"{REPOSITORY}/{INDEX.format(tag=tag)}"
-    name = PACKAGE.format(tag=tag)
+    wanted = {PACKAGE.format(tag=tag): MODULES}
+    wanted.update({ADDON.format(tag=tag, addon=addon): (addon,) for addon in ADDONS})
     updates = ElementTree.fromstring(read_url(f"{base}/Updates.xml"))
     urls: list[str] = []
     for package in updates.findall("PackageUpdate"):
-        if package.findtext("Name") != name:
+        name = package.findtext("Name") or ""
+        if name not in wanted:
             continue
         stamp = package.findtext("Version") or ""
         for archive in (package.findtext("DownloadableArchives") or "").split(","):
             archive = archive.strip()
-            if archive.split("-")[0] in MODULES and "debug-symbols" not in archive:
+            if archive.split("-")[0] in wanted[name] and "debug-symbols" not in archive:
                 urls.append(f"{base}/{name}/{stamp}{archive}")
-    if len(urls) != len(MODULES):
-        sys.exit(f"qt-download: Qt {version}: found {urls}, expected {MODULES} in {base}/Updates.xml")
+    if len(urls) != len(MODULES + ADDONS):
+        sys.exit(f"qt-download: Qt {version}: found {urls}, expected {MODULES + ADDONS} in {base}/Updates.xml")
     return urls
 
 
