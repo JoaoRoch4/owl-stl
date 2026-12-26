@@ -3,7 +3,7 @@
 #include <thread>
 
 #include "owl/async/all_cores.h"  // IWYU pragma: keep
-#include "owl/async/errand.h"  // IWYU pragma: keep
+#include "owl/async/errand.h"     // IWYU pragma: keep
 #include "owl/async/mutex.h"
 
 namespace {
