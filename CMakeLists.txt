@@ -58,6 +58,9 @@ option(OWL_IMAGE
 option(OWL_TEXTURE
     "owl::texture: KTX2 files and GPU levels on the libktx (src/texture); needs OWL_IMAGE and OWL_VKL" OFF)
 
+option(OWL_KTX2_VIEW
+    "owl-ktx2-view, a window that shows KTX2 files (tools/ktx2-view); needs OWL_TEXTURE and OWL_QT_UI" OFF)
+
 include(cmake/owlwarnings.cmake)
 
 # owl_speed(<target>): the library's own compiled code at -O3, for speed
@@ -144,6 +147,10 @@ if(OWL_TEXTURE)
         message(FATAL_ERROR "OWL_TEXTURE needs OWL_IMAGE and OWL_VKL (owl::gl)")
     endif()
     add_subdirectory(src/texture)
+endif()
+
+if(OWL_KTX2_VIEW)
+    add_subdirectory(tools/ktx2-view)
 endif()
 
 if(OWL_TERM)
