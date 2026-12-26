@@ -24,10 +24,27 @@ struct Format {
 };
 
 // In the order they are tried: RAW last, since it also takes a plain TIFF.
+// The app may leave any but the first two out (OWL_IMAGE_*, CMakeLists.txt).
 constexpr Format kFormats[] = {
-    {isJpeg, openJpeg}, {isPng, openPng},    {isWebp, openWebp},
-    {isAvif, openAvif}, {isJxl, openJxl},    {isGif, openGif},
-    {isSvg, openSvg},   {maybeRaw, openRaw},
+    {isJpeg, openJpeg},  {isPng, openPng},
+#if OWL_IMAGE_WEBP
+    {isWebp, openWebp},
+#endif
+#if OWL_IMAGE_AVIF
+    {isAvif, openAvif},
+#endif
+#if OWL_IMAGE_JXL
+    {isJxl, openJxl},
+#endif
+#if OWL_IMAGE_GIF
+    {isGif, openGif},
+#endif
+#if OWL_IMAGE_SVG
+    {isSvg, openSvg},
+#endif
+#if OWL_IMAGE_RAW
+    {maybeRaw, openRaw},
+#endif
 };
 
 }  // namespace

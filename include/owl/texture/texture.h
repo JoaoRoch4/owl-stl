@@ -118,10 +118,15 @@ class KtxTex {
  * (the user, 2026-12-24: "fica só criando thumbnails com 100% do
  * processador"), so one thread each unless told otherwise. Any thread,
  * several at a time.
+ *
+ * effort is astcenc's quality, 0 (its fastest) to 100: at 60 a 2048x2048
+ * texture in 8x8 takes six times as long, half a second on four cores, and
+ * comes out 1 to 2 dB better. For an app's own textures, made once (the
+ * user, 2026-12-26: "Usa 8x8").
  */
 [[nodiscard]] KtxTexResult compress(const owl::image::Pixels& pixels,
-                                    Gpu blocks = Gpu::kAstc4x4,
-                                    int threads = 1);
+                                    Gpu blocks = Gpu::kAstc4x4, int threads = 1,
+                                    int effort = 0);
 
 /**
  * A picture as a KTX2 file, the bytes of a thumbnail on the disk: the whole
