@@ -117,6 +117,9 @@ PARTS = (
          (("FFmpeg", "libavformat/avformat.h"), ("TagLib", "taglib/fileref.h"),
           ("Exiv2", "exiv2/exiv2.hpp"))),
     Part("image", ("OWL_IMAGE",), ("owl-image",), IMAGE_HEADERS),
+    # The same library, with EXR in it: off in what the OwlView uses.
+    Part("exr", ("OWL_IMAGE", "OWL_IMAGE_EXR"), ("owl-image",),
+         (("OpenEXR", "OpenEXR/ImfInputFile.h"),), parts=("image",)),
     Part("texture", ("OWL_TEXTURE",), ("owl-texture",), (("libktx", "ktx.h"),),
          parts=("core", "image", "vkg")),
     Part("sdl", ("OWL_SDL",), ("owl-sdl",), parts=("core",), android=False),

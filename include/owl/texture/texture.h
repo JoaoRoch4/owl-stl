@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "owl/attributes.h"
+#include "owl/image/exr.h"
 #include "owl/image/image.h"
 
 namespace owl::texture {
@@ -32,6 +33,11 @@ enum class Gpu : std::uint8_t {
   kAstc6x6,
   /** 16 bytes an 8x8 block, half of 6x6's (GL_COMPRESSED_RGBA_ASTC_8x8). */
   kAstc8x8,
+  /**
+   * 8 bytes a pixel, half floats (GL_RGBA16F): light brighter than white, out
+   * of an EXR (floats()). 32 times 8x8's size: not for a model's textures.
+   */
+  kRgba16f,
 };
 
 /** One mip level, rows from the top (as a QImage's). */
@@ -109,15 +115,15 @@ class KtxTex {
 
 /**
  * pixels (RGBA8, premultiplied) and their pyramid as blocks (kAstc4x4,
- * kAstc6x6 or kAstc8x8) on the CPU, by astcenc at its fastest, for KtxImg::store(). A
- * 768x432 picture took 30 to 330 ms on one core of a PC, against 2.3 to 4.6 s
- * for encode()'s UASTC with RDO. In 4x4 it comes out sharper than that (36 to
- * 62 dB, not 35 to 51) in a file up to 40% larger; in 6x6, a third to a half
- * smaller than 4x4 (31 to 52 dB); in 8x8, half of 6x6 for some 3 dB less (42 to
- * 50 dB on photos, 27 on a painting; 2026-12-24). For many pictures at once, one a thread
- * (the user, 2026-12-24: "fica só criando thumbnails com 100% do
- * processador"), so one thread each unless told otherwise. Any thread,
- * several at a time.
+ * kAstc6x6 or kAstc8x8) on the CPU, by astcenc at its fastest, for
+ * KtxImg::store(). A 768x432 picture took 30 to 330 ms on one core of a PC,
+ * against 2.3 to 4.6 s for encode()'s UASTC with RDO. In 4x4 it comes out
+ * sharper than that (36 to 62 dB, not 35 to 51) in a file up to 40% larger; in
+ * 6x6, a third to a half smaller than 4x4 (31 to 52 dB); in 8x8, half of 6x6
+ * for some 3 dB less (42 to 50 dB on photos, 27 on a painting; 2026-12-24). For
+ * many pictures at once, one a thread (the user, 2026-12-24: "fica só criando
+ * thumbnails com 100% do processador"), so one thread each unless told
+ * otherwise. Any thread, several at a time.
  *
  * effort is astcenc's quality, 0 (its fastest) to 100: at 60 a 2048x2048
  * texture in 8x8 takes six times as long, half a second on four cores, and
@@ -127,6 +133,16 @@ class KtxTex {
 [[nodiscard]] KtxTexResult compress(const owl::image::Pixels& pixels,
                                     Gpu blocks = Gpu::kAstc4x4, int threads = 1,
                                     int effort = 0);
+
+/**
+ * An EXR's pixels and their pyramid in half floats (kRgba16f), nothing
+ * compressed, for KtxImg::store(): what `ktx create --format
+ * R16G16B16A16_SFLOAT` makes (the user, 2026-12-26: "é para usar EXR").
+ */
+[[nodiscard]] KtxTexResult floats(owl::image::ExrTex texture);
+/** One level of a kRgba16f texture, 0 the largest, as an EXR's pixels. */
+[[nodiscard]] Result<owl::image::ExrTex> exrOf(const KtxTex& texture,
+                                               std::size_t level = 0);
 
 /**
  * A picture as a KTX2 file, the bytes of a thumbnail on the disk: the whole
@@ -168,7 +184,8 @@ class KtxImg {
    * side (the base when side is larger, or 0) down to the file's last. A
    * UASTC file is transcoded; an ASTC one is sent as it is, 6x6 and 8x8 too, or
    * decoded to RGBA8 when format is RGBA8; an RGBA8 one is sent as RGBA8 (the
-   * KtxTex says which). A file cut short or broken is an error here.
+   * KtxTex says which). One in half floats is only given as kRgba16f, and that
+   * only of one. A file cut short or broken is an error here.
    */
   [[nodiscard]] KtxTexResult transcode(Gpu format, std::uint32_t side) const;
 

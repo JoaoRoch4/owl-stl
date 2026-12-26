@@ -44,7 +44,7 @@ option(OWL_VKC "vkl's vkc: shader files and compilers on SPIRV-Tools (libvkc.a)"
 # (2026-12-23).
 # d20df79: pbr, on Vulkan, OpenGL and OpenGL ES, and vkg's ASTC 8x8 textures
 # (2026-12-26).
-set(OWL_VKL_COMMIT d20df79079a8063cfb3145647d856f219986b6e0 CACHE STRING
+set(OWL_VKL_COMMIT b3b0b712b4a79b3aff7a6a5152223f4b8947b6e3 CACHE STRING
     "Upper-Level-Vulkan commit for owl::vk, owl::gl and owl::glesk")
 
 # vkl's threads and locks are owl::async's (the user, 2026-12-22: "Usar a stl

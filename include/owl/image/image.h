@@ -7,8 +7,10 @@
 #define OWL_IMAGE_IMAGE_H
 
 #include <cstddef>
+#include <expected>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "owl/attributes.h"
 
@@ -68,6 +70,14 @@ struct Error {
   ErrorKind kind = ErrorKind::kCorrupt;
   std::string message;
 };
+
+/** What can fail: a T, or the Error why not (owl::texture's name for it). */
+template <typename T>
+using Result = std::expected<T, Error>;
+/** Decoded pixels, or why there are none. */
+using PixelsResult = Result<Pixels>;
+/** A file's bytes, or why it couldn't be made. */
+using BytesResult = Result<std::vector<std::byte>>;
 
 }  // namespace owl::image
 
