@@ -10,7 +10,8 @@ import Owl.Style
 
 // A settings row with a combo box: its label, an optional line, and
 // SmoothCombo at the right with the choice (the user, 2026-12-26: "Combo
-// box"). For short choices, a number or a word; SettingsChoice opens long
+// box"); a tap on the texts opens it too, as anywhere on the other rows. For
+// short choices, a number or a word; SettingsChoice opens long
 // ones under the row.
 RowLayout {
     id: root
@@ -34,7 +35,13 @@ RowLayout {
         Layout.bottomMargin: 4
         spacing: 2
 
+        TapHandler {
+            enabled: combo.enabled
+            onTapped: combo.popup.open()
+        }
+
         Label {
+            objectName: root.objectName + "-label"
             Layout.fillWidth: true
             text: root.label
             color: BodyText.color
