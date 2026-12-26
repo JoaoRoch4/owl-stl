@@ -7,6 +7,7 @@
 //   owl-assets model <model.gltf> <out/name>   name.owl3, all of it
 //   owl-assets scene <file.blend> <out/name>   name.owl3, all of a .blend
 //   owl-assets look <file.blend>               what is in it, and what isn't
+//   owl-assets material <file.blend> <out/name> <relief>
 //   owl-assets material <any.gltf> <out/name> <heights> <relief>
 //                                              its first material's textures
 //   owl-assets unpack <file> <out/name>        a .owl3's or .ktx2's pictures,
@@ -98,23 +99,38 @@ Done look(Words words) {
   return owl::bake::outlineOf(words[0]).transform(&tell);
 }
 
-Done makeMaterial(Words words) {
+/** A relief, of a cube's face, which is 2 wide, as makeMaterial() takes it. */
+owl::model::Result<float> reliefOf(std::string_view number) {
   float relief = 0;
-  const std::string_view number = words[3];
   const auto [end, wrong] =
       std::from_chars(number.data(), number.data() + number.size(), relief);
   if (wrong != std::errc{} || end != number.data() + number.size()) {
     return std::unexpected(Error{.message = std::string(number) +
                                             ": a relief is a number, as 0.05"});
   }
-  // In units, of a cube's face, which is 2 wide.
-  return owl::bake::makeMaterial(words[0], words[2], relief / 2)
-      .and_then([&](const Pictures& pictures) {
-        return eachOf(pictures, std::string(words[1]),
-                      [](const std::string& name, const Bytes& ktx2) {
-                        return put(name + ".ktx2", ktx2);
-                      });
-      });
+  return relief / 2;
+}
+
+Done putAll(const Pictures& pictures, std::string_view name) {
+  return eachOf(pictures, std::string(name),
+                [](const std::string& to, const Bytes& ktx2) {
+                  return put(to + ".ktx2", ktx2);
+                });
+}
+
+Done makeMaterial(Words words) {
+  return reliefOf(words[3])
+      .and_then([&](float deep) {
+        return owl::bake::makeMaterial(words[0], words[2], deep);
+      })
+      .and_then([&](const Pictures& made) { return putAll(made, words[1]); });
+}
+
+Done makeBlendMaterial(Words words) {
+  return reliefOf(words[2])
+      .and_then(
+          [&](float deep) { return owl::bake::makeMaterial(words[0], deep); })
+      .and_then([&](const Pictures& made) { return putAll(made, words[1]); });
 }
 
 Done unpack(Words words) {
@@ -156,6 +172,10 @@ constexpr std::array kCommands{
             .words = "<any.gltf> <out/name> <heights> <relief>",
             .count = 4,
             .make = &makeMaterial},
+    Command{.name = "material",
+            .words = "<file.blend> <out/name> <relief>",
+            .count = 3,
+            .make = &makeBlendMaterial},
     Command{.name = "unpack",
             .words = "<file.owl3 or .ktx2> <out/name or name.exr>",
             .count = 2,

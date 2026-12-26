@@ -47,6 +47,10 @@ using BlendResult = model::Result<model::BlendMade>;
 [[nodiscard]] PicturesResult makeMaterial(const std::filesystem::path& gltf,
                                           const std::filesystem::path& heights,
                                           float deep);
+/** The same of the first material of a .blend that has a picture of its color,
+ * with the heights of what displaces it. No picture is larger than 2048. */
+[[nodiscard]] PicturesResult makeMaterial(const std::filesystem::path& blend,
+                                          float deep);
 
 }  // namespace owl::bake
 

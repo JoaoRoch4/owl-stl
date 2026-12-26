@@ -15,7 +15,7 @@ find_package(reflectcpp CONFIG REQUIRED)
 
 add_library(owl-bake STATIC
     files.cpp gltf.cpp bake.cpp pictures.cpp maker.cpp
-    scenemaker.cpp)
+    scenemaker.cpp blendfiles.cpp)
 add_library(owl::bake ALIAS owl-bake)
 set_target_properties(owl-bake PROPERTIES EXPORT_NAME bake)
 target_compile_features(owl-bake PUBLIC cxx_std_23)

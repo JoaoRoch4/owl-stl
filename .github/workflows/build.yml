@@ -178,13 +178,26 @@ jobs:
           key: ccache-android-ndk${{ env.NDK_VERSION }}-${{ hashFiles('include/**', 'src/**', 'cmake/**', 'CMakeLists.txt') }}
           restore-keys: ccache-android-ndk${{ env.NDK_VERSION }}-
 
-      # The others link the app's own libraries: the OwlView's Build APK
-      # compiles them.
+      # The others link the app's own libraries: its Build APK compiles them.
       - name: Build (build.py --android)
         run: ./build.py --android --only core,vkg,glesk,model
 
       - name: Each header on its own
         run: cmake --build build/android-release
+
+      # It links the app's zstd, but the NDK's libc++ lacks some of the
+      # computer's: only its compiler finds that.
+      - name: owl::blend, compiled but not linked
+        run: |
+          mkdir "$RUNNER_TEMP/zstd"
+          sudo apt-get install -y --no-install-recommends libzstd-dev
+          cp /usr/include/zstd*.h "$RUNNER_TEMP/zstd"
+          for file in src/blend/*.cpp src/model/*.cpp; do
+            "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ \
+              --target=aarch64-linux-android36 -std=c++23 -fsyntax-only -DOWL_BLEND_GZIP=1 \
+              -Iinclude -isystem "$RUNNER_TEMP/zstd" \
+              -isystem build/android-release/_deps/vkl-src/include "$file"
+          done
 
       - uses: actions/upload-artifact@v7
         with:
