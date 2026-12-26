@@ -4,6 +4,11 @@
       "type": "stdio",
       "command": "bash",
       "args": ["scripts/hello3d-mcp.sh"]
+    },
+    "blender": {
+      "type": "stdio",
+      "command": "bash",
+      "args": ["scripts/blender-mcp.sh"]
     }
   }
 }

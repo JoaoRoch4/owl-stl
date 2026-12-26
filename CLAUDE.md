@@ -153,6 +153,10 @@ A stl tem de funcionar no Windows e no Linux também (o usuário, 2026-12-12: "e
 - Código, comentários e documentação em inglês; comentários de documentação em Javadoc (`/** */`, `/**< */`). Um comentário que cita um pedido do usuário leva a data e as palavras dele em português.
 - Namespaces `owl`, `owl::math`, `owl::model`, `owl::bake`, `owl::async`, `owl::external::qt::{core,log,async,style,controls}`, `owl::vk`, `owl::gl`, `owl::glesk` e `owl::pbr` (aliases), `owl::sdl`, `owl::fileinfo`, `owl::fileinfo::video`, `owl::serial`, `owl::term::print`, `owl::term::print::color`; guards `OWL_<CAMINHO>_H`; os headers públicos incluídos como `"owl/…"`; cada arquivo inclui os headers da std de que precisa (não há PCH).
 
+## O MCP blender
+
+O oficial, do Blender Lab, com um Blender 5.3 sem janela, para olhar, consertar e fotografar uma cena `.blend` numa sessão na nuvem (`.mcp.json`; o usuário, 2026-12-26: "Instala o mcp do blender"). O fluxo, e o que fazer quando as ferramentas não aparecem: `scripts/blender.md`.
+
 ## O MCP hello3d
 
 Uma cena 3D que o Claude controla numa sessão na nuvem e mostra por screenshots (`.mcp.json`, código de terceiros em `vendor/`). O fluxo, e o que fazer quando as ferramentas não aparecem: `scripts/hello3d.md`.
