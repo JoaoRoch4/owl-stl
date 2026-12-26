@@ -74,6 +74,12 @@
         "lunasvg"
       ]
     },
+    "exr": {
+      "description": "owl::image's EXR files (OWL_IMAGE_EXR)",
+      "dependencies": [
+        "openexr"
+      ]
+    },
     "texture": {
       "description": "owl::texture: KTX2 files, on the libktx (with image and OWL_VKL)",
       "dependencies": [

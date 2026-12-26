@@ -35,13 +35,21 @@ foreach(format IN ITEMS GIF WEBP AVIF JXL RAW SVG)
     endif()
 endforeach()
 
+# The other way round: EXR is off by default, since what an app shows has no
+# use for it (it is what textures are made from). Without it ExrImg only
+# returns an Error.
+option(OWL_IMAGE_EXR "owl::image reads and writes EXR (OpenEXR)" OFF)
+
 add_library(owl-image STATIC
     orientation.cpp
     scale.cpp
     open.cpp
     animation.cpp
     jpeg.cpp
-    png.cpp)
+    png.cpp
+    pngwrite.cpp
+    exr.cpp
+    exrprocessing.cpp)
 add_library(owl::image ALIAS owl-image)
 set_target_properties(owl-image PROPERTIES
     EXPORT_NAME image
@@ -56,6 +64,9 @@ foreach(format IN ITEMS GIF WEBP AVIF JXL RAW SVG)
         OWL_IMAGE_${format}=${owl_image_${format}})
 endforeach()
 
+target_compile_definitions(owl-image PRIVATE
+    OWL_IMAGE_EXR=$<BOOL:${OWL_IMAGE_EXR}>)
+
 # Each format's library, with its SIMD: libjpeg-turbo (CMake's FindJPEG),
 # libpng, giflib (CMake's FindGIF), libwebp with its demuxer and animation
 # decoder, libavif with dav1d, LibRaw (thread-safe), lunasvg (SVG, on
@@ -65,6 +76,10 @@ endforeach()
 find_package(JPEG REQUIRED)
 find_package(PNG REQUIRED)
 target_link_libraries(owl-image PRIVATE JPEG::JPEG PNG::PNG)
+if(OWL_IMAGE_EXR)
+    find_package(OpenEXR CONFIG REQUIRED)
+    target_link_libraries(owl-image PRIVATE OpenEXR::OpenEXR)
+endif()
 if(OWL_IMAGE_GIF)
     find_package(GIF REQUIRED)
     target_sources(owl-image PRIVATE gif.cpp)
