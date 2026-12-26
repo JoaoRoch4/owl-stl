@@ -30,7 +30,7 @@
 # apart and off by default too (OWL_TERM): owl::term-print, the colors and
 # lines of a terminal stream on vcpkg's termcolor (credited in NOTICE).
 cmake_minimum_required(VERSION 3.21)
-project(owl VERSION 0.36.0 LANGUAGES CXX)
+project(owl VERSION 0.39.0 LANGUAGES CXX)
 # For clangd (build/compile_commands.json).
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -57,6 +57,13 @@ option(OWL_IMAGE
     "owl::image: picture decoders on libjpeg-turbo and friends (src/image)" OFF)
 option(OWL_TEXTURE
     "owl::texture: KTX2 files and GPU levels on the libktx (src/texture); needs OWL_IMAGE and OWL_VKL" OFF)
+
+option(OWL_MODEL
+    "owl::model: a model in one .owl3 file (src/model); needs OWL_VKL" OFF)
+option(OWL_BAKE
+    "owl::bake: glTF made .owl3, and pictures KTX2 (src/bake), on reflect-cpp; needs OWL_MODEL, OWL_IMAGE and OWL_TEXTURE" OFF)
+option(OWL_ASSETS
+    "owl-assets and owl-textures, owl::bake on the command line (tools/assets)" OFF)
 
 option(OWL_KTX2_VIEW
     "owl-ktx2-view, a window that shows KTX2 files (tools/ktx2-view); needs OWL_TEXTURE and OWL_QT_UI" OFF)
@@ -93,7 +100,7 @@ owl_speed(owl)
 # being built.
 if(PROJECT_IS_TOP_LEVEL)
     add_library(owl-log-headers OBJECT src/log/headers.cpp
-        src/async/headers.cpp)
+        src/async/headers.cpp src/str/headers.cpp)
     target_link_libraries(owl-log-headers PRIVATE owl)
     owl_warnings(owl)
     owl_warnings(owl-log-headers)
@@ -147,6 +154,30 @@ if(OWL_TEXTURE)
         message(FATAL_ERROR "OWL_TEXTURE needs OWL_IMAGE and OWL_VKL (owl::gl)")
     endif()
     add_subdirectory(src/texture)
+endif()
+
+# owl::model and owl::bake (the user, 2026-12-26: "reescreve sem a biblioteca do
+# Qt ... eu queria que ficasse dentro da STL"): a model's file, for an app, and
+# what makes it, for a computer. Built from source by the app like src/image;
+# never installed.
+if(OWL_MODEL)
+    if(NOT OWL_VKL)
+        message(FATAL_ERROR "OWL_MODEL needs OWL_VKL (owl::pbr's vertices)")
+    endif()
+    add_subdirectory(src/model)
+endif()
+if(OWL_BAKE)
+    if(NOT OWL_MODEL OR NOT OWL_IMAGE OR NOT OWL_TEXTURE)
+        message(FATAL_ERROR
+            "OWL_BAKE needs OWL_MODEL, OWL_IMAGE and OWL_TEXTURE")
+    endif()
+    add_subdirectory(src/bake)
+endif()
+if(OWL_ASSETS)
+    if(NOT OWL_BAKE)
+        message(FATAL_ERROR "OWL_ASSETS needs OWL_BAKE")
+    endif()
+    add_subdirectory(tools/assets)
 endif()
 
 if(OWL_KTX2_VIEW)
@@ -226,7 +257,7 @@ if(PROJECT_IS_TOP_LEVEL)
     set(owl_excluded REGEX "external/qt/(core|log)" EXCLUDE)
     # owl/vk, owl/gl and owl/glesk name vkl's headers, which no package has.
     list(APPEND owl_excluded PATTERN vk EXCLUDE PATTERN gl EXCLUDE
-        PATTERN glesk EXCLUDE)
+        PATTERN glesk EXCLUDE PATTERN model EXCLUDE PATTERN bake EXCLUDE)
     if(OWL_TERM)
         install(TARGETS owl-term-print EXPORT owl-targets)
     else()

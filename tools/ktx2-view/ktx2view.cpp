@@ -16,12 +16,15 @@
 #include <vector>
 
 #include "owl/external/qt/async/async.h"
+#include "owl/image/exr.h"
+#include "owl/image/image.h"
 #include "owl/texture/texture.h"
 
 namespace {
 
 using owl::texture::Gpu;
 using owl::texture::KtxImg;
+using owl::texture::KtxTex;
 
 constexpr qreal kLargest = 64;
 
@@ -33,20 +36,56 @@ QString nameOf(Gpu format) {
       return QStringLiteral("ASTC 6×6");
     case Gpu::kAstc8x8:
       return QStringLiteral("ASTC 8×8");
+    case Gpu::kRgba16f:
+      return QStringLiteral("RGBA16F");
     case Gpu::kRgba8:
       break;
   }
   return QStringLiteral("RGBA8");
 }
 
-/** level's pixels, copied: an ASTC file's are only decoded in passing. */
-QImage imageOf(const owl::texture::Level& level) {
-  QImage image(static_cast<int>(level.width), static_cast<int>(level.height),
-               QImage::Format_RGBA8888_Premultiplied);
+/** RGBA8 pixels, copied: an ASTC file's are only decoded in passing. */
+QImage imageOf(std::span<const std::byte> pixels, QSize size) {
+  QImage image(size, QImage::Format_RGBA8888_Premultiplied);
   const auto to = std::as_writable_bytes(
       std::span(image.bits(), static_cast<std::size_t>(image.sizeInBytes())));
-  std::ranges::copy(std::span(level.bytes).first(to.size()), to.begin());
+  std::ranges::copy(pixels.first(to.size()), to.begin());
   return image;
+}
+
+/** What the GPU would have of file. */
+owl::texture::KtxTexResult sentOf(const KtxImg& file) {
+  auto floats = file.transcode(Gpu::kRgba16f, 0);
+  return floats ? std::move(floats) : file.transcode(Gpu::kAstc4x4, 0);
+}
+
+/** Every level of file as pixels, to be seen. Light brighter than white is
+ * white here. */
+owl::texture::Result<QList<QImage>> imagesOf(const KtxImg& file,
+                                             const KtxTex& sent) {
+  const auto sizeOf = [](const owl::texture::Level& level) {
+    return QSize(static_cast<int>(level.width), static_cast<int>(level.height));
+  };
+  QList<QImage> made;
+  if (sent.format() == Gpu::kRgba16f) {
+    const owl::image::ExrProcessing processing(owl::image::ExrValues::kLight);
+    for (std::size_t i = 0; i < sent.levels().size(); ++i) {
+      const auto exr = owl::texture::exrOf(sent, i);
+      if (!exr) return std::unexpected(exr.error());
+      const owl::image::Pixels pixels = processing.pixels(*exr);
+      const auto size =
+          pixels.stride * static_cast<std::size_t>(pixels.size.height);
+      made.append(
+          imageOf(std::span(pixels.row(0), size), sizeOf(sent.levels()[i])));
+    }
+    return made;
+  }
+  const auto pixels = file.transcode(Gpu::kRgba8, 0);
+  if (!pixels) return std::unexpected(pixels.error());
+  for (const owl::texture::Level& level : pixels->levels()) {
+    made.append(imageOf(level.bytes, sizeOf(level)));
+  }
+  return made;
 }
 
 /** One channel of from, as greys: a skin's numbers, each on its own. */
@@ -124,14 +163,12 @@ Ktx2View::Loaded Ktx2View::load(const QString& path) {
   const auto ktx2 = KtxImg::read({view.begin(), view.end()});
   if (!ktx2) return failed(QString::fromStdString(ktx2.error().message));
   // As the GPU would have it, for what it takes; then as pixels, to be seen.
-  const auto sent = ktx2->transcode(Gpu::kAstc4x4, 0);
+  const auto sent = sentOf(*ktx2);
   if (!sent) return failed(QString::fromStdString(sent.error().message));
-  const auto pixels = ktx2->transcode(Gpu::kRgba8, 0);
-  if (!pixels) return failed(QString::fromStdString(pixels.error().message));
+  const auto images = imagesOf(*ktx2, *sent);
+  if (!images) return failed(QString::fromStdString(images.error().message));
   Loaded loaded;
-  for (const owl::texture::Level& level : pixels->levels()) {
-    loaded.levels.append(imageOf(level));
-  }
+  loaded.levels = *images;
   const QLocale locale;
   loaded.details =
       tr("%1 × %2, %3, levels: %4. %5 on the disk, %6 on the GPU")

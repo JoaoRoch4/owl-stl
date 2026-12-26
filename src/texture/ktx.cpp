@@ -31,6 +31,8 @@ namespace {
 // values as the app's scene graph takes them). The number, not Vulkan's
 // header: this library never sees Vulkan.
 constexpr ktx_uint32_t kVkFormatRgba8 = 37;
+// VK_FORMAT_R16G16B16A16_SFLOAT: 8 bytes a pixel.
+constexpr ktx_uint32_t kVkFormatRgba16f = 97;
 // VK_FORMAT_ASTC_4x4_UNORM_BLOCK: 16 bytes a 4x4 block, linear like RGBA8.
 constexpr ktx_uint32_t kVkFormatAstc4x4 = 157;
 // VK_FORMAT_ASTC_6x6_UNORM_BLOCK: the same bytes for 36 pixels, not 16.
@@ -48,6 +50,7 @@ constexpr std::uint32_t blockSide(Gpu format) {
     case Gpu::kAstc8x8:
       return 8;
     case Gpu::kRgba8:
+    case Gpu::kRgba16f:
       break;
   }
   return 1;
@@ -61,6 +64,8 @@ constexpr ktx_uint32_t vkFormatOf(Gpu format) {
       return kVkFormatAstc6x6;
     case Gpu::kAstc8x8:
       return kVkFormatAstc8x8;
+    case Gpu::kRgba16f:
+      return kVkFormatRgba16f;
     case Gpu::kRgba8:
       break;
   }
@@ -83,6 +88,7 @@ constexpr ktx_uint32_t packOf(Gpu blocks) {
       return KTX_PACK_ASTC_BLOCK_DIMENSION_8x8;
     case Gpu::kAstc4x4:
     case Gpu::kRgba8:
+    case Gpu::kRgba16f:
       break;
   }
   return KTX_PACK_ASTC_BLOCK_DIMENSION_4x4;
@@ -120,7 +126,9 @@ const ktx_uint8_t* asKtx(std::span<const std::byte> bytes) {
 // block is a whole one.
 std::size_t levelBytes(Gpu format, std::uint32_t width, std::uint32_t height) {
   const std::uint32_t side = blockSide(format);
-  if (side == 1) return std::size_t{width} * height * 4;
+  if (side == 1) {
+    return std::size_t{width} * height * (format == Gpu::kRgba16f ? 8 : 4);
+  }
   return std::size_t{(width + side - 1) / side} * ((height + side - 1) / side) *
          16;
 }
@@ -287,8 +295,8 @@ std::vector<owl::image::Pixels> pyramid(owl::image::Pixels pixels) {
   return made;
 }
 
-KtxTexResult compress(const owl::image::Pixels& pixels, Gpu blocks,
-                      int threads, int effort) {
+KtxTexResult compress(const owl::image::Pixels& pixels, Gpu blocks, int threads,
+                      int effort) {
   if (blockSide(blocks) == 1) {
     return failure(ErrorKind::kEncode, "RGBA8 is no block format");
   }
@@ -357,6 +365,36 @@ KtxImgResult KtxImg::encode(const owl::image::Pixels& pixels,
   const KtxBytes owned{written};
   const auto view = std::as_bytes(std::span{owned.get(), size});
   return KtxImg{{view.begin(), view.end()}, pixels.size};
+}
+
+KtxTexResult floats(owl::image::ExrTex texture) {
+  if (texture.size().empty()) return failure(ErrorKind::kEmpty, "no pixels");
+  std::vector<Level> made;
+  for (;;) {
+    const auto [width, height] = texture.size();
+    const auto bytes = std::as_bytes(std::as_const(texture).texels());
+    made.push_back({.width = static_cast<std::uint32_t>(width),
+                    .height = static_cast<std::uint32_t>(height),
+                    .bytes = {bytes.begin(), bytes.end()}});
+    if (width == 1 && height == 1) break;
+    texture = owl::image::ExrProcessing::halved(texture);
+  }
+  return KtxTex{Gpu::kRgba16f, std::move(made)};
+}
+
+Result<owl::image::ExrTex> exrOf(const KtxTex& texture, std::size_t level) {
+  if (texture.format() != Gpu::kRgba16f || level >= texture.levels().size()) {
+    return failure(ErrorKind::kTranscode, "not in half floats");
+  }
+  const Level& from = texture.levels()[level];
+  owl::image::ExrTex made(
+      {static_cast<int>(from.width), static_cast<int>(from.height)});
+  const auto to = std::as_writable_bytes(made.texels());
+  if (to.size() != from.bytes.size()) {
+    return failure(ErrorKind::kCorrupt, "a level of another size");
+  }
+  std::ranges::copy(from.bytes, to.begin());
+  return made;
 }
 
 KtxImgResult KtxImg::store(const KtxTex& texture, int zstd_level) {
@@ -435,7 +473,14 @@ KtxTexResult KtxImg::transcode(Gpu format, std::uint32_t side) const {
   ktxTexture2* loaded = texture->get();
   // What the levels are once this is done.
   Gpu made_as = format;
-  if (ktxTexture2_NeedsTranscoding(loaded)) {
+  if ((loaded->vkFormat == kVkFormatRgba16f) != (format == Gpu::kRgba16f)) {
+    return failure(ErrorKind::kTranscode,
+                   format == Gpu::kRgba16f ? "not in half floats"
+                                           : "in half floats, not in 8 bits");
+  }
+  if (format == Gpu::kRgba16f) {
+    // As they are.
+  } else if (ktxTexture2_NeedsTranscoding(loaded)) {
     const auto target =
         format == Gpu::kRgba8 ? KTX_TTF_RGBA32 : KTX_TTF_ASTC_4x4_RGBA;
     if (made_as != Gpu::kRgba8) made_as = Gpu::kAstc4x4;

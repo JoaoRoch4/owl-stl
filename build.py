@@ -14,7 +14,10 @@ OWL_VKL. Every library lands in libs/<target>-<type>/ (the user, the same day:
   serial    libowl-serial.a
   fileinfo  libowl-fileinfo.a
   image     libowl-image.a
+  exr       libowl-image.a, which then reads and writes EXR
   texture   libowl-texture.a
+  model     libowl-model.a  a model in one .owl3 file (owl::model)
+  bake      libowl-bake.a   what makes them, with owl-assets and owl-textures
   qt        libowl-qt-core.a, libowl-qt-image.a, libowl-qt-log.a,
             libowl-qt-async.a
 
@@ -94,6 +97,8 @@ class Part:
     qt: bool = False
     std_print: bool = False
     """Whether it includes C++23's <print>."""
+    programs: tuple[str, ...] = ()
+    """Built too, and left in the build's folder: libs/ has libraries only."""
 
 
 IMAGE_HEADERS = (("libjpeg-turbo", "jpeglib.h"), ("libpng", "png.h"),
@@ -117,8 +122,17 @@ PARTS = (
          (("FFmpeg", "libavformat/avformat.h"), ("TagLib", "taglib/fileref.h"),
           ("Exiv2", "exiv2/exiv2.hpp"))),
     Part("image", ("OWL_IMAGE",), ("owl-image",), IMAGE_HEADERS),
+    # The same library, with EXR in it: off in what the OwlView uses.
+    Part("exr", ("OWL_IMAGE", "OWL_IMAGE_EXR"), ("owl-image",),
+         (("OpenEXR", "OpenEXR/ImfInputFile.h"),), parts=("image",)),
     Part("texture", ("OWL_TEXTURE",), ("owl-texture",), (("libktx", "ktx.h"),),
          parts=("core", "image", "vkg")),
+    Part("model", ("OWL_VKL", "OWL_GL", "OWL_MODEL"), ("owl-model",),
+         parts=("core", "vkg")),
+    Part("bake", ("OWL_BAKE", "OWL_ASSETS"),
+         ("owl-bake",), (("reflect-cpp", "rfl.hpp"),),
+         parts=("exr", "texture", "model"), android=False,
+         programs=("owl-assets", "owl-textures")),
     Part("sdl", ("OWL_SDL",), ("owl-sdl",), parts=("core",), android=False),
     Part("qt", ("OWL_QT",), ("owl-qt-core", "owl-qt-image", "owl-qt-log",
           "owl-qt-async"), parts=("core",), qt=True),
@@ -513,7 +527,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(flush=True)
     run(configure_flags(folder, TYPES[str(args.type)], chosen, machine, vkl), dry_run)
     run(["cmake", "--build", str(folder), "-j", str(args.jobs), "--target",
-         *(target for part in chosen for target in part.targets)], dry_run)
+         *(target for part in chosen for target in (*part.targets, *part.programs))], dry_run)
     return 0 if dry_run else collect(folder, chosen, started)
 
 
