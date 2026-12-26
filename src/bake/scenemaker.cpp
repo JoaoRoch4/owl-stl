@@ -72,7 +72,7 @@ BlendResult makeScene(const std::filesystem::path& blend, std::uint32_t side) {
         model::Error{.message = "a texture is larger than nothing"});
   }
   return openBlend(blend).transform([&](const blend::BlendScene& from) {
-    return model::sceneOf(
+    BlendMade made = model::sceneOf(
         from,
         {.read =
              [&](const blend::Picture& picture) {
@@ -83,6 +83,8 @@ BlendResult makeScene(const std::filesystem::path& blend, std::uint32_t side) {
                    .transform(&straight);
              },
          .keep = [&](const Pixels& pixels) { return packed(pixels, side); }});
+    made.scene.solid = model::solidOf(made.scene);
+    return made;
   });
 }
 

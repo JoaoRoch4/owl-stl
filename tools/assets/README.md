@@ -79,7 +79,8 @@ them.
 ## A scene's
 
 The same `OWL3`, then version 2 and the scene's lists, field by field
-(`src/model/scene.cpp`): shapes, textures, materials, things, cameras and suns.
+(`src/model/scene.cpp`): shapes, textures, materials, things, cameras, suns, and
+the surface things land on, if it was worked out.
 A list is its count and its items; a text, its length and its letters.
 
 ## In C++
@@ -90,7 +91,8 @@ A list is its count and its items; a text, its length and its letters.
 | `owl/model/model.h`, `solid.h` | `Model`, the file (`read()`, `bytes()`), and `Solid`, the surface things land on: all an app needs |
 | `owl/model/scene.h`, `fromblend.h` | `Scene`, many things in one file, and `sceneOf()`, a `.blend` as one: an app can open a `.blend` with it |
 | `owl/bake/gltf.h` | `Gltf`, `Mesh`, `Material` |
-| `owl/bake/tree.h`, `bake.h` | `Tree`, which finds triangles fast; the ambient occlusion, of a mesh by rays and of a wall by its heights; the distances |
+| `owl/model/tree.h` | `Tree`, which finds triangles fast, and the distances around them |
+| `owl/bake/tree.h`, `bake.h` | A glTF's triangles; the ambient occlusion, of a mesh by rays and of a wall by its heights |
 | `owl/bake/pictures.h` | JPEG, PNG and EXR made KTX2, and back |
 | `owl/bake/maker.h` | `makeModel()`, `makeScene()` and `makeMaterial()`: all of it at once |
 

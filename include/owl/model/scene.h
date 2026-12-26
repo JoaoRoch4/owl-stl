@@ -17,6 +17,7 @@
 #include "owl/math/affine.h"
 #include "owl/math/vec.h"
 #include "owl/model/model.h"
+#include "owl/model/solid.h"
 
 namespace owl::model {
 
@@ -112,6 +113,8 @@ class Scene {
   std::vector<Thing> things;
   std::vector<Eye> eyes; /**< The one it was left on first. */
   std::vector<Sun> suns;
+  /** What things land on, of all of it, if it was worked out (solidOf()). */
+  std::optional<Solid::Grid> solid;
 
   /** The corners of the box all of it is in; nothing if it is empty. */
   struct Box {
@@ -130,6 +133,16 @@ class Scene {
   [[nodiscard]] static SceneResult read(std::span<const std::byte> file);
   [[nodiscard]] Bytes bytes() const;
 };
+
+/** How finely solidOf() works, of the scene's longest side. */
+struct SolidDetail {
+  int cells = 80; /**< So many along it. */
+  int ways = 32;  /**< Fineness::ways. */
+};
+/** What things land on, of all of scene's triangles that aren't see-through;
+ * nothing if there are none. On every core: a moment, or minutes if fine. */
+[[nodiscard]] std::optional<Solid::Grid> solidOf(const Scene& scene,
+                                                 SolidDetail detail = {});
 
 }  // namespace owl::model
 
