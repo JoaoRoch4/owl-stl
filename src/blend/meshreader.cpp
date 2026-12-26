@@ -138,8 +138,9 @@ std::vector<vec2> oldUvs(const BlendStruct& layer) {
 
 void listsOf(const BlendStruct& mesh, std::vector<Column>& made,
              std::vector<UvMap>& uvs) {
-  for (const auto [index, name] : std::views::enumerate(kLists)) {
-    const auto list = mesh.to(name);
+  // No std::views::enumerate nor zip: the NDK's libc++ has none.
+  for (std::size_t index = 0; index < kLists.size(); ++index) {
+    const auto list = mesh.to(kLists[index]);
     std::map<int, int> met;
     for (const auto& layer :
          list.array("layers") |
@@ -283,8 +284,8 @@ Raw rawOf(const BlendStruct& mesh, const Columns& columns) {
     const auto old = mesh.array("medge");
     const auto one = each<int>(old, "v1", edges);
     const auto other = each<int>(old, "v2", edges);
-    for (const auto& [a, b] : std::views::zip(one, other)) {
-      raw.edges.push_back({a, b});
+    for (std::size_t i = 0; i < std::min(one.size(), other.size()); ++i) {
+      raw.edges.push_back({one[i], other[i]});
     }
     constexpr int kSharp = 1 << 9;
     raw.sharp = bits(each<int>(old, "flag", edges), kSharp, true);

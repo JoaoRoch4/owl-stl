@@ -80,7 +80,7 @@ struct Material {
   float glows = 0;
   std::optional<Painted> normal{}; /**< OpenGL's: green is up. */
   float bumps = 1;                 /**< How much of normal. */
-  std::optional<Painted> height{}; /**< A Bump node's. */
+  std::optional<Painted> height{}; /**< A Bump node's, or what displaces it. */
   bool one_sided = false;
 };
 

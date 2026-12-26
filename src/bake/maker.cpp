@@ -16,11 +16,13 @@
 #include <utility>
 #include <vector>
 
+#include "blendfiles.h"
 #include "owl/bake/bake.h"
 #include "owl/bake/files.h"
 #include "owl/bake/gltf.h"
 #include "owl/bake/pictures.h"
 #include "owl/bake/tree.h"
+#include "owl/blend/blendscene.h"
 #include "owl/image/image.h"
 #include "owl/math/vec.h"
 #include "owl/model/model.h"
@@ -40,6 +42,8 @@ constexpr float kCell = 1.0F / 80;
 constexpr float kMargin = 1.0F / 16;
 constexpr float kFurthest = 1.0F / 8;
 constexpr float kShade = 0.203125F;
+/** The pictures': a phone's screen shows no more, but from a hand away. */
+constexpr int kSide = 2048;
 /** Shades are soft: half the pictures' side is plenty. */
 constexpr int kOcclusionSide = 1024;
 
@@ -150,46 +154,67 @@ void fill(Model& model, const Mesh& mesh, std::span<const float> opaque) {
   std::ranges::for_each(mesh.see_through, add);
 }
 
+/** What a material's pictures are made from: arm has the roughness in its green
+ * and the metalness in its blue. */
+struct Sources {
+  owl::image::Pixels color;
+  owl::image::Pixels normal;
+  owl::image::Pixels arm;
+  float rough = 1; /**< Times the picture's. */
+  float metal = 1;
+};
+
+Result<Sources> sourcesOf(const Material& material) {
+  auto color = pictureOf(material.color, "the color");
+  if (!color) return std::unexpected(color.error());
+  auto normal = pictureOf(material.normal, "the normals");
+  if (!normal) return std::unexpected(normal.error());
+  auto arm = pictureOf(material.rough_metal, "the roughness");
+  if (!arm) return std::unexpected(arm.error());
+  return Sources{.color = std::move(*color),
+                 .normal = std::move(*normal),
+                 .arm = std::move(*arm),
+                 .rough = material.rough,
+                 .metal = material.metal};
+}
+
 /**
  * The three pictures a material is drawn with, as KTX2 files: color, normal and
  * arm, three numbers in one. open is its ambient occlusion, side x side
  * of it; then come the roughness and, of a model, the metalness. Of a wall,
  * which is of no metal, the height (relief's).
  */
-PicturesResult picturesOf(const Material& material, std::span<const float> open,
-                          int side, const Relief* relief = nullptr) {
-  auto color = pictureOf(material.color, "the color");
-  if (!color) return std::unexpected(color.error());
+PicturesResult picturesOf(Sources from, std::span<const float> open, int side,
+                          const Relief* relief = nullptr) {
+  auto color = noLarger(std::move(from.color), kSide);
+  const auto normal = noLarger(std::move(from.normal), kSide);
+  auto arm = noLarger(std::move(from.arm), kSide);
   // How opaque it is went to the corners (opacityOf()).
-  for (int y = 0; y < color->size.height; ++y) {
-    const std::span row(color->row(y),
-                        static_cast<std::size_t>(color->size.width) * 4);
+  for (int y = 0; y < color.size.height; ++y) {
+    const std::span row(color.row(y),
+                        static_cast<std::size_t>(color.size.width) * 4);
     for (std::size_t i = 3; i < row.size(); i += 4) row[i] = std::byte{255};
   }
-  const auto normal = pictureOf(material.normal, "the normals");
-  if (!normal) return std::unexpected(normal.error());
-  auto arm = pictureOf(material.rough_metal, "the roughness");
-  if (!arm) return std::unexpected(arm.error());
   const auto code = [](float x) {
     return static_cast<std::byte>(std::lround(std::clamp(x, 0.0F, 1.0F) * 255));
   };
   const auto number = [](std::byte from) {
     return static_cast<float>(std::to_integer<int>(from)) / 255;
   };
-  for (int y = 0; y < arm->size.height; ++y) {
-    std::byte* const row = arm->row(y);
-    for (int x = 0; x < arm->size.width; ++x) {
+  for (int y = 0; y < arm.size.height; ++y) {
+    std::byte* const row = arm.row(y);
+    for (int x = 0; x < arm.size.width; ++x) {
       // The same place in a picture of another size.
       const auto within = [&](int its) {
-        return (static_cast<std::size_t>(y * its / arm->size.height) *
+        return (static_cast<std::size_t>(y * its / arm.size.height) *
                 static_cast<std::size_t>(its)) +
-               static_cast<std::size_t>(x * its / arm->size.width);
+               static_cast<std::size_t>(x * its / arm.size.width);
       };
       std::byte* const texel = row + (static_cast<std::size_t>(x) * 4);
       texel[0] = code(open[within(side)]);
-      texel[1] = code(number(texel[1]) * material.rough);
+      texel[1] = code(number(texel[1]) * from.rough);
       texel[2] = code(relief != nullptr ? relief->heights[within(relief->side)]
-                                        : number(texel[2]) * material.metal);
+                                        : number(texel[2]) * from.metal);
     }
   }
   Pictures made;
@@ -197,25 +222,26 @@ PicturesResult picturesOf(const Material& material, std::span<const float> open,
     return textureOf(pixels).transform(
         [&](Bytes ktx2) { into = std::move(ktx2); });
   };
-  return put(made.color, *color)
-      .and_then([&] { return put(made.normal, *normal); })
-      .and_then([&] { return put(made.arm, *arm); })
+  return put(made.color, color)
+      .and_then([&] { return put(made.normal, normal); })
+      .and_then([&] { return put(made.arm, arm); })
       .transform([&] { return std::move(made); });
 }
 
 /** A picture of heights, all but its few extremes from 0 to 1. */
-Result<Relief> reliefOf(const std::filesystem::path& path, float deep) {
-  const auto picture = readFile(path).and_then(
-      [&](const Bytes& file) { return pictureOf(file, path.string()); });
-  if (!picture) return std::unexpected(picture.error());
-  if (picture->size.width != picture->size.height) {
-    return failed(path.string() + " isn't square");
+Result<Relief> reliefOf(const Bytes& file, const std::string& name,
+                        float deep) {
+  auto read = pictureOf(file, name);
+  if (!read) return std::unexpected(read.error());
+  if (read->size.width != read->size.height) {
+    return failed(name + " isn't square");
   }
-  Relief relief{.heights = {}, .side = picture->size.width, .deep = deep};
+  const auto picture = noLarger(std::move(*read), kSide);
+  Relief relief{.heights = {}, .side = picture.size.width, .deep = deep};
   for (int y = 0; y < relief.side; ++y) {
     for (int x = 0; x < relief.side; ++x) {
       relief.heights.push_back(static_cast<float>(std::to_integer<int>(
-          picture->row(y)[static_cast<std::size_t>(x) * 4])));
+          picture.row(y)[static_cast<std::size_t>(x) * 4])));
     }
   }
   std::vector<float> sorted = relief.heights;
@@ -249,10 +275,12 @@ model::ModelResult makeModel(const std::filesystem::path& gltf, float longest) {
                                        longest * kMargin, longest * kFurthest)),
       .pictures = {}};
   fill(made, *mesh, *opaque);
-  auto pictures =
-      picturesOf(mesh->material,
-                 occlusionOf(*mesh, tree, kOcclusionSide, longest * kShade),
-                 kOcclusionSide);
+  auto pictures = sourcesOf(mesh->material).and_then([&](Sources sources) {
+    return picturesOf(
+        std::move(sources),
+        occlusionOf(*mesh, tree, kOcclusionSide, longest * kShade),
+        kOcclusionSide);
+  });
   if (!pictures) return std::unexpected(pictures.error());
   made.pictures = std::move(*pictures);
   return made;
@@ -264,9 +292,64 @@ PicturesResult makeMaterial(const std::filesystem::path& gltf,
   const auto material = Gltf::open(gltf).and_then(
       [](const Gltf& file) { return file.material(); });
   if (!material) return std::unexpected(material.error());
-  const auto relief = reliefOf(heights, deep);
+  const auto relief = readFile(heights).and_then([&](const Bytes& file) {
+    return reliefOf(file, heights.string(), deep);
+  });
   if (!relief) return std::unexpected(relief.error());
-  return picturesOf(*material, occlusionOf(*relief), relief->side, &*relief);
+  return sourcesOf(*material).and_then([&](Sources sources) {
+    return picturesOf(std::move(sources), occlusionOf(*relief), relief->side,
+                      &*relief);
+  });
+}
+
+PicturesResult makeMaterial(const std::filesystem::path& path, float deep) {
+  if (!(deep > 0)) return failed("a relief is deeper than nothing");
+  const auto from = openBlend(path);
+  if (!from) return std::unexpected(from.error());
+  const auto material =
+      std::ranges::find_if(from->materials(), [](const blend::Material& one) {
+        return one.color.painted && one.normal && one.roughness.painted &&
+               one.height;
+      });
+  if (material == from->materials().end()) {
+    return failed(path.string() +
+                  ": no material with pictures of its color, normals, "
+                  "roughness and height");
+  }
+  const auto file = [&](const blend::Painted& painted) {
+    return fileOf(from->pictures()[painted.picture], path);
+  };
+  const auto read = [&](const blend::Painted& painted) {
+    return file(painted).and_then([&](const Bytes& bytes) {
+      return pictureOf(bytes, from->pictures()[painted.picture].name);
+    });
+  };
+  const auto relief = file(*material->height).and_then([&](const Bytes& bytes) {
+    return reliefOf(bytes, from->pictures()[material->height->picture].name,
+                    deep);
+  });
+  if (!relief) return std::unexpected(relief.error());
+  auto color = read(*material->color.painted);
+  if (!color) return std::unexpected(color.error());
+  auto normal = read(*material->normal);
+  if (!normal) return std::unexpected(normal.error());
+  auto arm = read(*material->roughness.painted);
+  if (!arm) return std::unexpected(arm.error());
+  // The roughness may be any of its channels, or 1 less it.
+  const auto channel =
+      static_cast<std::size_t>(material->roughness.painted->channel);
+  const bool flipped = material->roughness.painted->flipped;
+  for (int y = 0; y < arm->size.height; ++y) {
+    std::byte* const row = arm->row(y);
+    for (int x = 0; x < arm->size.width; ++x) {
+      std::byte* const texel = row + (static_cast<std::size_t>(x) * 4);
+      texel[1] = flipped ? ~texel[channel] : texel[channel];
+    }
+  }
+  return picturesOf({.color = std::move(*color),
+                     .normal = std::move(*normal),
+                     .arm = std::move(*arm)},
+                    occlusionOf(*relief), relief->side, &*relief);
 }
 
 }  // namespace owl::bake

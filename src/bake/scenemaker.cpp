@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-#include "owl/bake/files.h"
+#include "blendfiles.h"
 #include "owl/bake/maker.h"
 #include "owl/bake/pictures.h"
 #include "owl/blend/blendscene.h"
@@ -28,27 +28,6 @@ using model::BlendMade;
 using model::Pixels;
 using model::Texture;
 using model::TextureResult;
-
-/** A picture of a .blend's whole file: its own, or the one beside it. */
-BytesResult fileOf(const blend::Picture& picture,
-                   const std::filesystem::path& blend) {
-  if (!picture.packed.empty()) {
-    return model::Bytes(picture.packed.begin(), picture.packed.end());
-  }
-  std::string path = picture.path;
-  if (path.empty()) {
-    return std::unexpected(model::Error{.message = "it was made in Blender"});
-  }
-  // Saved by Blender on Windows, too.
-  std::ranges::replace(path, '\\', '/');
-  const std::filesystem::path file = path.starts_with("//")
-                                         ? blend.parent_path() / path.substr(2)
-                                         : std::filesystem::path(path);
-  std::filesystem::path exr = file;
-  exr.replace_extension(".exr");
-  std::error_code none;
-  return readFile(std::filesystem::exists(exr, none) ? exr : file);
-}
 
 /** owl::image's are multiplied by their alpha: a cut out leaf's edge would be
  * dark. */
@@ -74,32 +53,15 @@ Pixels straight(const owl::image::Pixels& from) {
   return made;
 }
 
-/** In ASTC 8x8, from the first of its halves that is no larger than side. */
+/** In ASTC 8x8, no larger than side. */
 TextureResult packed(const Pixels& from, std::uint32_t side) {
   auto pixels =
       owl::image::Pixels::make({.width = static_cast<int>(from.width),
                                 .height = static_cast<int>(from.height)});
   std::ranges::copy(from.rgba, pixels.data.get());
-  const auto made = [](const owl::image::Pixels& of) {
-    return textureOf(of).transform(
-        [](model::Bytes ktx2) { return Texture{.bytes = std::move(ktx2)}; });
-  };
-  if (std::max(from.width, from.height) <= side) return made(pixels);
-  const auto levels = owl::texture::pyramid(std::move(pixels));
-  const auto fits = std::ranges::find_if(levels, [&](const auto& level) {
-    return std::cmp_less_equal(std::max(level.size.width, level.size.height),
-                               side);
-  });
-  return made(fits == levels.end() ? levels.back() : *fits);
-}
-
-model::Result<blend::BlendScene> openBlend(const std::filesystem::path& path) {
-  return readFile(path).and_then([&](model::Bytes file) {
-    return blend::BlendScene::open(std::move(file))
-        .transform_error([&](const blend::Error& error) {
-          return model::Error{.message = path.string() + ": " + error.message};
-        });
-  });
+  return textureOf(noLarger(std::move(pixels), static_cast<int>(side)))
+      .transform(
+          [](model::Bytes ktx2) { return Texture{.bytes = std::move(ktx2)}; });
 }
 
 }  // namespace

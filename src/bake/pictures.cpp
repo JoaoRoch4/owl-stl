@@ -82,6 +82,16 @@ PixelsResult readPicture(std::span<const std::byte> file, ExrValues values) {
   return std::move(*pixels);
 }
 
+owl::image::Pixels noLarger(owl::image::Pixels pixels, int side) {
+  const auto fits = [side](const owl::image::Pixels& level) {
+    return std::max(level.size.width, level.size.height) <= side;
+  };
+  if (fits(pixels)) return pixels;
+  auto levels = owl::texture::pyramid(std::move(pixels));
+  const auto first = std::ranges::find_if(levels, fits);
+  return std::move(first == levels.end() ? levels.back() : *first);
+}
+
 BytesResult textureOf(const owl::image::Pixels& pixels) {
   const auto cores = static_cast<int>(std::thread::hardware_concurrency());
   const auto blocks = owl::texture::compress(pixels, Gpu::kAstc8x8,

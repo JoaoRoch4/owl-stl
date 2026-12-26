@@ -25,6 +25,9 @@ using PixelsResult = model::Result<owl::image::Pixels>;
     std::span<const std::byte> file,
     owl::image::ExrValues values = owl::image::ExrValues::kNumbers);
 
+/** pixels, or the first of their halves that is no larger than side. */
+[[nodiscard]] owl::image::Pixels noLarger(owl::image::Pixels pixels, int side);
+
 /**
  * pixels and their smaller levels as a KTX2 file in ASTC 8x8 (the user,
  * 2026-12-26: "Usa 8x8"): 2 bits a pixel, which the GPU keeps as they are. The

@@ -20,7 +20,8 @@ builds owl-stl from source can switch it on in its own build, as the Owl 3D's
 | `owl-assets model <model.gltf> <out/name>` | `name.owl3`: the triangles, the textures and what things land on, in one file |
 | `owl-assets scene <file.blend> <out/name>` | `name.owl3` with all of a `.blend`: its things in their places, materials, textures and cameras. Without Blender |
 | `owl-assets look <file.blend>` | Only what is in it (triangles, materials, size) and what this can't read, at once |
-| `owl-assets material <any.gltf> <out/name> <heights.png> <relief>` | A material's three textures |
+| `owl-assets material <file.blend> <out/name> <relief>` | A material's three textures, no larger than 2048: Poly Haven's `.blend` as it comes, unzipped |
+| `owl-assets material <any.gltf> <out/name> <heights.png> <relief>` | The same from a glTF |
 | `owl-assets unpack <file.owl3 or .ktx2> <out/name>` | Its pictures as PNG again, or as EXR if the name ends in `.exr` |
 
 To look at a texture: `owl-ktx2-view` (`tools/ktx2-view`).
