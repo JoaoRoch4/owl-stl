@@ -5,6 +5,8 @@
 // this folder, says how.
 //
 //   owl-assets model <model.gltf> <out/name>   name.owl3, all of it
+//   owl-assets scene <file.blend> <out/name>   name.owl3, all of a .blend
+//   owl-assets look <file.blend>               what is in it, and what isn't
 //   owl-assets material <any.gltf> <out/name> <heights> <relief>
 //                                              its first material's textures
 //   owl-assets unpack <file> <out/name>        a .owl3's or .ktx2's pictures,
@@ -29,7 +31,9 @@
 #include "owl/bake/files.h"
 #include "owl/bake/maker.h"
 #include "owl/bake/pictures.h"
+#include "owl/model/fromblend.h"
 #include "owl/model/model.h"
+#include "owl/model/scene.h"
 
 namespace {
 
@@ -63,6 +67,35 @@ Done makeModel(Words words) {
               << model.skin.grid().away.size() << " distances\n";
     return put(std::string(words[1]) + ".owl3", model.bytes());
   });
+}
+
+/** What a scene has, and what of the .blend it couldn't. */
+void tell(const owl::model::BlendMade& made) {
+  const owl::model::Scene& scene = made.scene;
+  std::cout << scene.things.size() << " things of " << scene.shapes.size()
+            << " shapes, " << scene.triangles() << " triangles, "
+            << scene.skins.size() << " materials, " << scene.textures.size()
+            << " textures, " << scene.eyes.size() << " cameras\n";
+  if (const auto box = scene.box()) {
+    const auto size = box->half() * 2;
+    std::cout << size.x << " x " << size.y << " x " << size.z
+              << " units, y up\n";
+  }
+  for (const std::string& lack : made.lacks) {
+    std::cout << "not in it: " << lack << '\n';
+  }
+}
+
+Done makeScene(Words words) {
+  return owl::bake::makeScene(words[0]).and_then(
+      [&](const owl::model::BlendMade& made) {
+        tell(made);
+        return put(std::string(words[1]) + ".owl3", made.scene.bytes());
+      });
+}
+
+Done look(Words words) {
+  return owl::bake::outlineOf(words[0]).transform(&tell);
 }
 
 Done makeMaterial(Words words) {
@@ -114,6 +147,11 @@ constexpr std::array kCommands{
             .words = "<model.gltf> <out/name>",
             .count = 2,
             .make = &makeModel},
+    Command{.name = "scene",
+            .words = "<file.blend> <out/name>",
+            .count = 2,
+            .make = &makeScene},
+    Command{.name = "look", .words = "<file.blend>", .count = 1, .make = &look},
     Command{.name = "material",
             .words = "<any.gltf> <out/name> <heights> <relief>",
             .count = 4,

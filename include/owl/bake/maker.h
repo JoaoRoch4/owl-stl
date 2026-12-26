@@ -4,9 +4,11 @@
 #ifndef OWL_BAKE_MAKER_H
 #define OWL_BAKE_MAKER_H
 
+#include <cstdint>
 #include <filesystem>
 
 #include "owl/bake/files.h"
+#include "owl/model/fromblend.h"
 #include "owl/model/model.h"
 
 namespace owl::bake {
@@ -22,6 +24,20 @@ using PicturesResult = model::Result<model::Pictures>;
  */
 [[nodiscard]] model::ModelResult makeModel(const std::filesystem::path& gltf,
                                            float longest = 3.2F);
+
+/** A .blend as a Scene, and what of it couldn't be. */
+using BlendResult = model::Result<model::BlendMade>;
+
+/**
+ * All of a .blend, as it was left: its things in their places, and each picture
+ * a texture in ASTC 8x8, no larger than side. A picture that isn't in the
+ * .blend is read from beside it; an EXR of the same name comes first. What it
+ * lacks is said, not refused.
+ */
+[[nodiscard]] BlendResult makeScene(const std::filesystem::path& blend,
+                                    std::uint32_t side = 2048);
+/** The same with no picture: only what it would have, at once. */
+[[nodiscard]] BlendResult outlineOf(const std::filesystem::path& blend);
 
 /**
  * The first material of a glTF, for a wall of no metal: its textures, with the
