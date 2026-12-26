@@ -12,6 +12,8 @@ qt_add_executable(owl-ktx2-view main.cpp)
 qt_add_qml_module(owl-ktx2-view
     URI Owl.Ktx2View
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Owl/Ktx2View"
+    # Where qmllint finds Owl.Style and Owl.Controls.
+    IMPORT_PATH "${PROJECT_BINARY_DIR}/src/external/qt/ui/qml"
     QML_FILES Main.qml
     SOURCES ktx2view.cpp ktx2view.h
     DEPENDENCIES TARGET owl-qt-controls TARGET owl-qt-style)
