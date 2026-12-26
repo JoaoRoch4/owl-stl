@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
@@ -20,6 +21,8 @@
 #include "owl/math/affine.h"
 #include "owl/math/vec.h"
 #include "owl/model/model.h"
+#include "owl/model/solid.h"
+#include "owl/model/tree.h"
 
 namespace owl::model {
 
@@ -33,12 +36,15 @@ namespace {
 constexpr std::array<char, 4> kMagic{'O', 'W', 'L', '3'};
 constexpr std::uint32_t kVersion = 2;
 constexpr std::uint32_t kNone = std::numeric_limits<std::uint32_t>::max();
+constexpr float kWhole = 32767;
 
 template <typename T>
-concept Plain = std::is_trivially_copyable_v<T> &&
-                (std::is_arithmetic_v<T> || std::same_as<T, vec2> ||
-                 std::same_as<T, vec3> || std::same_as<T, affine> ||
-                 std::same_as<T, Vertex> || std::same_as<T, std::byte>);
+concept Plain =
+    std::is_trivially_copyable_v<T> &&
+    (std::is_arithmetic_v<T> || std::same_as<T, vec2> ||
+     std::same_as<T, vec3> || std::same_as<T, affine> ||
+     std::same_as<T, Vertex> || std::same_as<T, arr3<std::uint32_t>> ||
+     std::same_as<T, std::byte>);
 
 template <typename Visit>
 void each(Visit& visit, auto& texture)
@@ -89,7 +95,7 @@ void each(Visit& visit, auto& scene)
   requires std::same_as<std::remove_cvref_t<decltype(scene)>, Scene>
 {
   visit(scene.shapes, scene.textures, scene.skins, scene.things, scene.eyes,
-        scene.suns);
+        scene.suns, scene.solid);
 }
 
 class Writer {
@@ -108,6 +114,22 @@ class Writer {
   void one(const std::string& text) { all(std::span(text)); }
   void one(const std::optional<std::uint32_t>& which) {
     one(which.value_or(kNone));
+  }
+  void one(const std::optional<Solid::Grid>& grid) {
+    one(grid.has_value());
+    if (!grid) return;
+    // 16 bits each, as a Model's, in 32767ths of the furthest.
+    float furthest = 0;
+    for (const float away : grid->away) {
+      furthest = std::max(furthest, std::abs(away));
+    }
+    std::vector<std::int16_t> codes;
+    codes.reserve(grid->away.size());
+    for (const float away : grid->away) {
+      codes.push_back(static_cast<std::int16_t>(
+          furthest > 0 ? std::lround(away / furthest * kWhole) : 0));
+    }
+    (*this)(grid->size, grid->first, grid->cell, furthest, codes);
   }
   template <typename T>
   void one(const std::vector<T>& list) {
@@ -158,6 +180,19 @@ class Reader {
     std::uint32_t number = kNone;
     one(number);
     which = number == kNone ? std::nullopt : std::optional(number);
+  }
+  void one(std::optional<Solid::Grid>& grid) {
+    bool there = false;
+    one(there);
+    if (!ok_ || !there) return;
+    Solid::Grid& made = grid.emplace();
+    float furthest = 0;
+    std::vector<std::int16_t> codes;
+    (*this)(made.size, made.first, made.cell, furthest, codes);
+    made.away.reserve(codes.size());
+    for (const std::int16_t code : codes) {
+      made.away.push_back(static_cast<float>(code) / kWhole * furthest);
+    }
   }
   template <typename T>
   void one(std::vector<T>& list) {
@@ -241,7 +276,16 @@ bool sound(const Scene& scene) {
     return (one.width == 0 && one.height == 0) ||
            one.bytes.size() == std::size_t{one.width} * one.height * 4;
   };
-  return std::ranges::all_of(scene.shapes, shape) &&
+  const auto solid = [](const Solid::Grid& grid) {
+    const auto side = [](std::uint32_t points) {
+      return points >= 2 && points <= 1024;
+    };
+    return std::ranges::all_of(grid.size, side) && grid.cell > 0 &&
+           grid.away.size() ==
+               std::size_t{grid.size[0]} * grid.size[1] * grid.size[2];
+  };
+  return (!scene.solid || solid(*scene.solid)) &&
+         std::ranges::all_of(scene.shapes, shape) &&
          std::ranges::all_of(scene.skins, skin) &&
          std::ranges::all_of(scene.things, thing) &&
          std::ranges::all_of(scene.textures, texture);
@@ -258,7 +302,7 @@ std::optional<Scene::Box> Scene::box() const {
     for (const Vertex& vertex : shape.vertices) {
       for (std::size_t axis = 0; axis < 3; ++axis) {
         const float at =
-            static_cast<float>(vertex.at.at(axis)) / 32767 * shape.reach;
+            static_cast<float>(vertex.at.at(axis)) / kWhole * shape.reach;
         box.low[axis] = std::min(box.low[axis], at);
         box.high[axis] = std::max(box.high[axis], at);
       }
@@ -290,6 +334,43 @@ std::size_t Scene::triangles() const {
     made += shapes[thing.shape].indices.size() / 3;
   }
   return made;
+}
+
+std::optional<Solid::Grid> solidOf(const Scene& scene, SolidDetail detail) {
+  const auto box = scene.box();
+  if (!box || detail.cells <= 0) return std::nullopt;
+  const vec3 middle = box->middle();
+  std::vector<Triangle> triangles;
+  for (const Thing& thing : scene.things) {
+    const Shape& shape = scene.shapes[thing.shape];
+    const auto corner = [&](std::uint32_t index) {
+      const auto& at = shape.vertices[shape.indices[index]].at;
+      const auto along = [&](std::size_t axis) {
+        return static_cast<float>(at.at(axis)) / kWhole * shape.reach;
+      };
+      return thing.place.point({along(0), along(1), along(2)}) - middle;
+    };
+    for (const Part& part : shape.parts) {
+      const auto skin = part.slot < thing.wears.size() ? thing.wears[part.slot]
+                                                       : std::nullopt;
+      if (skin && scene.skins[*skin].see_through) continue;
+      for (std::uint32_t i = 0; i < part.count; i += 3) {
+        const std::uint32_t at = part.first + i;
+        triangles.push_back({corner(at), corner(at + 1), corner(at + 2)});
+      }
+    }
+  }
+  if (triangles.empty()) return std::nullopt;
+  const vec3 half = box->half();
+  const float longest = 2 * std::max({half.x, half.y, half.z});
+  if (!(longest > 0)) return std::nullopt;
+  auto grid = distancesOf(Tree(std::move(triangles)), half,
+                          {.cell = longest / static_cast<float>(detail.cells),
+                           .margin = longest / 16,
+                           .furthest = longest / 8,
+                           .ways = detail.ways});
+  grid.first = grid.first + middle;
+  return grid;
 }
 
 bool Scene::looksLike(std::span<const std::byte> file) {

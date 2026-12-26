@@ -8,7 +8,6 @@
 
 #include "owl/bake/gltf.h"
 #include "owl/bake/tree.h"
-#include "owl/model/solid.h"
 
 namespace owl::bake {
 
@@ -29,12 +28,6 @@ struct Relief {
 
 /** How much of the place each of its texels sees: the cracks are darker. */
 [[nodiscard]] std::vector<float> occlusionOf(const Relief& relief);
-
-/** The distances around a mesh that goes to half on each side of the middle:
- * a point every cell, up to margin away; none is over furthest. */
-[[nodiscard]] model::Solid::Grid distancesOf(const Tree& tree, vec3 half,
-                                             float cell, float margin,
-                                             float furthest);
 
 }  // namespace owl::bake
 

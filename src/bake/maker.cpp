@@ -266,14 +266,16 @@ model::ModelResult makeModel(const std::filesystem::path& gltf, float longest) {
   const auto opaque = opacityOf(*mesh);
   if (!opaque) return std::unexpected(opaque.error());
   const Tree tree(trianglesOf(*mesh));
-  Model made{
-      .vertices = {},
-      .indices = {},
-      .opaque = 0,
-      .reach = std::max({half.x, half.y, half.z}),
-      .skin = model::Solid(distancesOf(tree, half, longest * kCell,
-                                       longest * kMargin, longest * kFurthest)),
-      .pictures = {}};
+  Model made{.vertices = {},
+             .indices = {},
+             .opaque = 0,
+             .reach = std::max({half.x, half.y, half.z}),
+             .skin = model::Solid(
+                 model::distancesOf(tree, half,
+                                    {.cell = longest * kCell,
+                                     .margin = longest * kMargin,
+                                     .furthest = longest * kFurthest})),
+             .pictures = {}};
   fill(made, *mesh, *opaque);
   auto pictures = sourcesOf(mesh->material).and_then([&](Sources sources) {
     return picturesOf(

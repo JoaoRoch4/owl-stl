@@ -15,7 +15,7 @@ else()
         "(OWL_GL, or OWL_VK with OWL_VKC) first")
 endif()
 
-add_library(owl-model STATIC model.cpp solid.cpp scene.cpp)
+add_library(owl-model STATIC model.cpp solid.cpp tree.cpp scene.cpp)
 # A scene out of a .blend, where there is owl::blend.
 if(TARGET owl::blend)
     target_sources(owl-model PRIVATE fromblend.cpp)
@@ -26,7 +26,7 @@ set_target_properties(owl-model PROPERTIES EXPORT_NAME model)
 target_compile_features(owl-model PUBLIC cxx_std_23)
 target_include_directories(owl-model PUBLIC
     $<BUILD_INTERFACE:${owl_model_root}/include>)
-target_link_libraries(owl-model PUBLIC ${owl_model_pbr})
+target_link_libraries(owl-model PUBLIC ${owl_model_pbr} PRIVATE owl::owl)
 target_compile_options(owl-model PRIVATE
     "$<$<AND:$<NOT:$<CONFIG:Debug>>,$<CXX_COMPILER_ID:Clang,AppleClang,GNU>>:-O3;-fno-function-sections;-fno-data-sections>")
 include(${owl_model_root}/cmake/owlwarnings.cmake)
