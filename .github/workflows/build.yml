@@ -141,7 +141,7 @@ jobs:
       - name: Build (build.py)
         run: >
           ./build.py --libs vcpkg_installed
-          --only core,vkl,vkg,glesk,serial,term,fileinfo,image,exr,texture,sdl,qt,ui
+          --only core,vkl,vkg,glesk,serial,term,fileinfo,image,exr,texture,model,bake,sdl,qt,ui
 
       # What build.py doesn't need: every header compiled on its own.
       - name: Each header on its own
@@ -180,7 +180,7 @@ jobs:
       # The others link the app's own libraries: the OwlView's Build APK
       # compiles them.
       - name: Build (build.py --android)
-        run: ./build.py --android --only core,vkg,glesk
+        run: ./build.py --android --only core,vkg,glesk,model
 
       - name: Each header on its own
         run: cmake --build build/android-release
