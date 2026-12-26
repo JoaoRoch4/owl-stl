@@ -30,7 +30,7 @@
 # apart and off by default too (OWL_TERM): owl::term-print, the colors and
 # lines of a terminal stream on vcpkg's termcolor (credited in NOTICE).
 cmake_minimum_required(VERSION 3.21)
-project(owl VERSION 0.39.0 LANGUAGES CXX)
+project(owl VERSION 0.40.0 LANGUAGES CXX)
 # For clangd (build/compile_commands.json).
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -58,10 +58,12 @@ option(OWL_IMAGE
 option(OWL_TEXTURE
     "owl::texture: KTX2 files and GPU levels on the libktx (src/texture); needs OWL_IMAGE and OWL_VKL" OFF)
 
+option(OWL_BLEND
+    "owl::blend: Blender's .blend files (src/blend), on zstd and zlib" OFF)
 option(OWL_MODEL
     "owl::model: a model in one .owl3 file (src/model); needs OWL_VKL" OFF)
 option(OWL_BAKE
-    "owl::bake: glTF made .owl3, and pictures KTX2 (src/bake), on reflect-cpp; needs OWL_MODEL, OWL_IMAGE and OWL_TEXTURE" OFF)
+    "owl::bake: .blend and glTF made .owl3, and pictures KTX2 (src/bake), on reflect-cpp; needs OWL_BLEND, OWL_MODEL, OWL_IMAGE and OWL_TEXTURE" OFF)
 option(OWL_ASSETS
     "owl-assets and owl-textures, owl::bake on the command line (tools/assets)" OFF)
 
@@ -156,6 +158,13 @@ if(OWL_TEXTURE)
     add_subdirectory(src/texture)
 endif()
 
+# owl::blend (the user, 2026-12-26: "já faz o app e a STL entender o que é um
+# arquivo .blend"): built from source by the app like src/image; never
+# installed.
+if(OWL_BLEND)
+    add_subdirectory(src/blend)
+endif()
+
 # owl::model and owl::bake (the user, 2026-12-26: "reescreve sem a biblioteca do
 # Qt ... eu queria que ficasse dentro da STL"): a model's file, for an app, and
 # what makes it, for a computer. Built from source by the app like src/image;
@@ -167,9 +176,9 @@ if(OWL_MODEL)
     add_subdirectory(src/model)
 endif()
 if(OWL_BAKE)
-    if(NOT OWL_MODEL OR NOT OWL_IMAGE OR NOT OWL_TEXTURE)
+    if(NOT OWL_BLEND OR NOT OWL_MODEL OR NOT OWL_IMAGE OR NOT OWL_TEXTURE)
         message(FATAL_ERROR
-            "OWL_BAKE needs OWL_MODEL, OWL_IMAGE and OWL_TEXTURE")
+            "OWL_BAKE needs OWL_BLEND, OWL_MODEL, OWL_IMAGE and OWL_TEXTURE")
     endif()
     add_subdirectory(src/bake)
 endif()

@@ -88,6 +88,13 @@
           "default-features": false
         }
       ]
+    },
+    "blend": {
+      "description": "owl::blend: Blender's .blend files",
+      "dependencies": [
+        "zlib",
+        "zstd"
+      ]
     }
   }
 }
