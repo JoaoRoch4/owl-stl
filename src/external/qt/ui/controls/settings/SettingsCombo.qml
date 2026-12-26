@@ -70,9 +70,15 @@ RowLayout {
         enabled: root.enabled && combo.count > 0
         model: root.options
         currentIndex: root.current
+        // The owner decides: the combo shows what it says, not the tap, nor
+        // the first option, where Qt goes when the list changes.
         onActivated: (index) => {
             root.picked(index)
-            // The owner decides: the combo shows what it says, not the tap.
+            combo.follow()
+        }
+        onModelChanged: combo.follow()
+
+        function follow(): void {
             combo.currentIndex = Qt.binding(() => root.current)
         }
     }
