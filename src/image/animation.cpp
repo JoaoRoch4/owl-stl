@@ -3,6 +3,7 @@
 
 #include "owl/image/animation.h"
 
+#include <array>
 #include <cstddef>
 #include <expected>
 #include <memory>
@@ -22,11 +23,19 @@ struct Animated {
       std::span<const std::byte>);
 };
 
-constexpr Animated kAnimated[] = {
-    {isGif, gifAnimated, openGifAnimation},
-    {isWebp, webpAnimated, openWebpAnimation},
-    {isAvif, avifAnimated, openAvifAnimation},
-};
+// None, in an app that leaves the three out (OWL_IMAGE_*, CMakeLists.txt).
+constexpr std::array<Animated, OWL_IMAGE_GIF + OWL_IMAGE_WEBP + OWL_IMAGE_AVIF>
+    kAnimated{{
+#if OWL_IMAGE_GIF
+        {isGif, gifAnimated, openGifAnimation},
+#endif
+#if OWL_IMAGE_WEBP
+        {isWebp, webpAnimated, openWebpAnimation},
+#endif
+#if OWL_IMAGE_AVIF
+        {isAvif, avifAnimated, openAvifAnimation},
+#endif
+    }};
 
 const Animated* formatOf(std::span<const std::byte> file) {
   for (const Animated& format : kAnimated) {

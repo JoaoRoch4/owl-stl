@@ -288,7 +288,7 @@ std::vector<owl::image::Pixels> pyramid(owl::image::Pixels pixels) {
 }
 
 KtxTexResult compress(const owl::image::Pixels& pixels, Gpu blocks,
-                      int threads) {
+                      int threads, int effort) {
   if (blockSide(blocks) == 1) {
     return failure(ErrorKind::kEncode, "RGBA8 is no block format");
   }
@@ -300,7 +300,9 @@ KtxTexResult compress(const owl::image::Pixels& pixels, Gpu blocks,
   params.threadCount = static_cast<ktx_uint32_t>(std::max(threads, 1));
   params.blockDimension = packOf(blocks);
   params.mode = KTX_PACK_ASTC_ENCODER_MODE_LDR;
-  params.qualityLevel = KTX_PACK_ASTC_QUALITY_LEVEL_FASTEST;
+  params.qualityLevel = static_cast<ktx_uint32_t>(
+      std::clamp<int>(effort, KTX_PACK_ASTC_QUALITY_LEVEL_FASTEST,
+                      KTX_PACK_ASTC_QUALITY_LEVEL_EXHAUSTIVE));
   if (const auto code = ktxTexture2_CompressAstcEx(texture.get(), &params);
       code != KTX_SUCCESS) {
     return failure(ErrorKind::kEncode, "ASTC", code);

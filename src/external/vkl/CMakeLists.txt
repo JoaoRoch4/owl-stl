@@ -42,7 +42,9 @@ option(OWL_VKC "vkl's vkc: shader files and compilers on SPIRV-Tools (libvkc.a)"
 # 3668bb6: vkqt, the vkl inside Qt (its own VKL_VKQT, off; needs OWL_VKC), and
 # two builds of one shader at once no longer read a half-written .spv
 # (2026-12-23).
-set(OWL_VKL_COMMIT 69baabacb9ce4e7c8dfb39e7213fccc4203054a3 CACHE STRING
+# d64038c: pbr, on Vulkan, OpenGL and OpenGL ES, and vkg's ASTC 8x8 textures
+# (2026-12-26).
+set(OWL_VKL_COMMIT d64038cf97bb1d5702b2e27c4b653f8d30b23764 CACHE STRING
     "Upper-Level-Vulkan commit for owl::vk, owl::gl and owl::glesk")
 
 # vkl's threads and locks are owl::async's (the user, 2026-12-22: "Usar a stl
@@ -98,6 +100,10 @@ if(OWL_VK)
 endif()
 if(OWL_GL)
     owl_vkl_target(gl vkl::vkg)
+    owl_vkl_target(pbr-gl vkl::pbr-gl)
+endif()
+if(OWL_VK AND OWL_VKC)
+    owl_vkl_target(pbr-vulkan vkl::pbr-vulkan)
 endif()
 if(OWL_GLESK)
     owl_vkl_target(glesk vkl::glesk)
@@ -111,6 +117,13 @@ if(owl_vkl_root STREQUAL CMAKE_SOURCE_DIR)
             add_library(owl-${name}-header OBJECT ${name}/header.cpp)
             target_link_libraries(owl-${name}-header PRIVATE owl::${name})
             owl_warnings(owl-${name}-header)
+        endif()
+    endforeach()
+    foreach(name gl vulkan)
+        if(TARGET owl-pbr-${name})
+            add_library(owl-pbr-${name}-header OBJECT pbr/${name}_header.cpp)
+            target_link_libraries(owl-pbr-${name}-header PRIVATE owl::pbr-${name})
+            owl_warnings(owl-pbr-${name}-header)
         endif()
     endforeach()
 endif()

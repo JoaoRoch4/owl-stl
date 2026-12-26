@@ -30,7 +30,7 @@
 # apart and off by default too (OWL_TERM): owl::term-print, the colors and
 # lines of a terminal stream on vcpkg's termcolor (credited in NOTICE).
 cmake_minimum_required(VERSION 3.21)
-project(owl VERSION 0.34.0 LANGUAGES CXX)
+project(owl VERSION 0.35.0 LANGUAGES CXX)
 # For clangd (build/compile_commands.json).
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -57,6 +57,9 @@ option(OWL_IMAGE
     "owl::image: picture decoders on libjpeg-turbo and friends (src/image)" OFF)
 option(OWL_TEXTURE
     "owl::texture: KTX2 files and GPU levels on the libktx (src/texture); needs OWL_IMAGE and OWL_VKL" OFF)
+
+option(OWL_KTX2_VIEW
+    "owl-ktx2-view, a window that shows KTX2 files (tools/ktx2-view); needs OWL_TEXTURE and OWL_QT_UI" OFF)
 
 include(cmake/owlwarnings.cmake)
 
@@ -144,6 +147,10 @@ if(OWL_TEXTURE)
         message(FATAL_ERROR "OWL_TEXTURE needs OWL_IMAGE and OWL_VKL (owl::gl)")
     endif()
     add_subdirectory(src/texture)
+endif()
+
+if(OWL_KTX2_VIEW)
+    add_subdirectory(tools/ktx2-view)
 endif()
 
 if(OWL_TERM)

@@ -23,21 +23,17 @@ file(STRINGS "${owl_image_root}/CMakeLists.txt" owl_image_project
 string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" owl_image_version
     "${owl_image_project}")
 
-# Each format's library, with its SIMD: libjpeg-turbo (CMake's FindJPEG),
-# libpng, giflib (CMake's FindGIF), libwebp with its demuxer and animation
-# decoder, libavif with dav1d, LibRaw (thread-safe), lunasvg (SVG, on
-# plutovg) and libjxl, which
-# ships no CMake package: through pkg-config, static, with what its .pc files
-# list privately (highway, brotli, lcms2).
-find_package(JPEG REQUIRED)
-find_package(PNG REQUIRED)
-find_package(GIF REQUIRED)
-find_package(WebP CONFIG REQUIRED)
-find_package(libavif CONFIG REQUIRED)
-find_package(libraw CONFIG REQUIRED)
-find_package(lunasvg CONFIG REQUIRED)
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(OWL_JXL REQUIRED libjxl libjxl_threads)
+# JPEG and PNG are always read; each of the others has its option, on by
+# default, and its macro, always 0 or 1: an app that only reads its own
+# textures needs two libraries, not eight (the user, 2026-12-26: "Usa o o
+# libjpeg e libpng"). One switched on and not found stops the configure.
+foreach(format IN ITEMS GIF WEBP AVIF JXL RAW SVG)
+    option(OWL_IMAGE_${format} "owl::image reads ${format}" ON)
+    set(owl_image_${format} 0)
+    if(OWL_IMAGE_${format})
+        set(owl_image_${format} 1)
+    endif()
+endforeach()
 
 add_library(owl-image STATIC
     orientation.cpp
@@ -45,13 +41,7 @@ add_library(owl-image STATIC
     open.cpp
     animation.cpp
     jpeg.cpp
-    png.cpp
-    gif.cpp
-    webp.cpp
-    avif.cpp
-    jxl.cpp
-    raw.cpp
-    svg.cpp)
+    png.cpp)
 add_library(owl::image ALIAS owl-image)
 set_target_properties(owl-image PROPERTIES
     EXPORT_NAME image
@@ -61,15 +51,56 @@ set_target_properties(owl-image PROPERTIES
 target_compile_features(owl-image PUBLIC cxx_std_23)
 target_include_directories(owl-image PUBLIC
     $<BUILD_INTERFACE:${owl_image_root}/include>)
-target_link_libraries(owl-image PRIVATE
-    JPEG::JPEG PNG::PNG GIF::GIF WebP::webp WebP::webpdemux avif libraw::raw_r
-    lunasvg::lunasvg
-    ${OWL_JXL_STATIC_LIBRARIES})
-target_include_directories(owl-image PRIVATE ${OWL_JXL_STATIC_INCLUDE_DIRS})
-target_compile_options(owl-image PRIVATE ${OWL_JXL_STATIC_CFLAGS_OTHER})
-# PUBLIC: owl-image is static, so libjxl's -l flags reach the link of whoever
-# links it, and the folder they are in must too.
-target_link_directories(owl-image PUBLIC ${OWL_JXL_STATIC_LIBRARY_DIRS})
+foreach(format IN ITEMS GIF WEBP AVIF JXL RAW SVG)
+    target_compile_definitions(owl-image PRIVATE
+        OWL_IMAGE_${format}=${owl_image_${format}})
+endforeach()
+
+# Each format's library, with its SIMD: libjpeg-turbo (CMake's FindJPEG),
+# libpng, giflib (CMake's FindGIF), libwebp with its demuxer and animation
+# decoder, libavif with dav1d, LibRaw (thread-safe), lunasvg (SVG, on
+# plutovg) and libjxl, which
+# ships no CMake package: through pkg-config, static, with what its .pc files
+# list privately (highway, brotli, lcms2).
+find_package(JPEG REQUIRED)
+find_package(PNG REQUIRED)
+target_link_libraries(owl-image PRIVATE JPEG::JPEG PNG::PNG)
+if(OWL_IMAGE_GIF)
+    find_package(GIF REQUIRED)
+    target_sources(owl-image PRIVATE gif.cpp)
+    target_link_libraries(owl-image PRIVATE GIF::GIF)
+endif()
+if(OWL_IMAGE_WEBP)
+    find_package(WebP CONFIG REQUIRED)
+    target_sources(owl-image PRIVATE webp.cpp)
+    target_link_libraries(owl-image PRIVATE WebP::webp WebP::webpdemux)
+endif()
+if(OWL_IMAGE_AVIF)
+    find_package(libavif CONFIG REQUIRED)
+    target_sources(owl-image PRIVATE avif.cpp)
+    target_link_libraries(owl-image PRIVATE avif)
+endif()
+if(OWL_IMAGE_RAW)
+    find_package(libraw CONFIG REQUIRED)
+    target_sources(owl-image PRIVATE raw.cpp)
+    target_link_libraries(owl-image PRIVATE libraw::raw_r)
+endif()
+if(OWL_IMAGE_SVG)
+    find_package(lunasvg CONFIG REQUIRED)
+    target_sources(owl-image PRIVATE svg.cpp)
+    target_link_libraries(owl-image PRIVATE lunasvg::lunasvg)
+endif()
+if(OWL_IMAGE_JXL)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(OWL_JXL REQUIRED libjxl libjxl_threads)
+    target_sources(owl-image PRIVATE jxl.cpp)
+    target_link_libraries(owl-image PRIVATE ${OWL_JXL_STATIC_LIBRARIES})
+    target_include_directories(owl-image PRIVATE ${OWL_JXL_STATIC_INCLUDE_DIRS})
+    target_compile_options(owl-image PRIVATE ${OWL_JXL_STATIC_CFLAGS_OTHER})
+    # PUBLIC: owl-image is static, so libjxl's -l flags reach the link of
+    # whoever links it, and the folder they are in must too.
+    target_link_directories(owl-image PUBLIC ${OWL_JXL_STATIC_LIBRARY_DIRS})
+endif()
 
 # owl's compiled code goes at -O3, for speed (owl-stl's CLAUDE.md), in an
 # app's build too: decoding is where the viewer spends its time. The
