@@ -42,9 +42,9 @@ option(OWL_VKC "vkl's vkc: shader files and compilers on SPIRV-Tools (libvkc.a)"
 # 3668bb6: vkqt, the vkl inside Qt (its own VKL_VKQT, off; needs OWL_VKC), and
 # two builds of one shader at once no longer read a half-written .spv
 # (2026-12-23).
-# d64038c: pbr, on Vulkan, OpenGL and OpenGL ES, and vkg's ASTC 8x8 textures
+# 445c09c: pbr, on Vulkan, OpenGL and OpenGL ES, and vkg's ASTC 8x8 textures
 # (2026-12-26).
-set(OWL_VKL_COMMIT d64038cf97bb1d5702b2e27c4b653f8d30b23764 CACHE STRING
+set(OWL_VKL_COMMIT 445c09c8c4ab349b640aa8c4874c3babe6f909e1 CACHE STRING
     "Upper-Level-Vulkan commit for owl::vk, owl::gl and owl::glesk")
 
 # vkl's threads and locks are owl::async's (the user, 2026-12-22: "Usar a stl
