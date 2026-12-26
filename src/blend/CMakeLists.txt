@@ -12,6 +12,12 @@ get_filename_component(owl_blend_root "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLU
 if(NOT TARGET zstd::libzstd)
     find_package(zstd CONFIG REQUIRED)
 endif()
+# Until zstd 1.5.6 there were only these two.
+foreach(kind IN ITEMS shared static)
+    if(NOT TARGET zstd::libzstd AND TARGET zstd::libzstd_${kind})
+        add_library(zstd::libzstd ALIAS zstd::libzstd_${kind})
+    endif()
+endforeach()
 # Before that, gzip.
 find_package(ZLIB)
 option(OWL_BLEND_GZIP "owl::blend opens files from before Blender 3.0, with zlib"
