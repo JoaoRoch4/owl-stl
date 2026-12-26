@@ -18,6 +18,8 @@ builds owl-stl from source can switch it on in its own build, as the Owl 3D's
 |---|---|
 | `owl-textures <picture>... [-o <folder>] [--light \| --float]` | Only textures: each `.jpg`, `.png` or `.exr` as a `.ktx2` in ASTC 8x8, with its smaller levels. `--light`: the EXR is colors in linear light. `--float`: the EXR whole, in half floats, for a sky's light (32 times the memory) |
 | `owl-assets model <model.gltf> <out/name>` | `name.owl3`: the triangles, the textures and what things land on, in one file |
+| `owl-assets scene <file.blend> <out/name>` | `name.owl3` with all of a `.blend`: its things in their places, materials, textures and cameras. Without Blender |
+| `owl-assets look <file.blend>` | Only what is in it (triangles, materials, size) and what this can't read, at once |
 | `owl-assets material <any.gltf> <out/name> <heights.png> <relief>` | A material's three textures |
 | `owl-assets unpack <file.owl3 or .ktx2> <out/name>` | Its pictures as PNG again, or as EXR if the name ends in `.exr` |
 
@@ -35,7 +37,17 @@ Its numbers are taken as they are, the colors' too: Poly Haven's are already in
 the screen's curve, the same as the JPEG's. An EXR may also have what the JPEG
 can't, how see-through the glass is.
 
-## From Blender
+## A .blend as it is
+
+`owl-assets scene` reads Blender's file itself (`owl::blend`), saved by any
+version from 2.9 on. The pictures may be packed in it (File > External Data >
+Pack Resources) or beside it, where it says they are.
+
+What only Blender works out isn't in the result, and it says so: most modifiers,
+curves, text, objects of another file, lights that are no sun. Object > Convert
+> Mesh, in Blender, makes a plain mesh of the first ones.
+
+## From Blender, one model
 
 The tool reads a glTF of one mesh, with normals, tangents, UVs and pictures.
 
@@ -50,7 +62,7 @@ is 2 wide). What its material says is see-through (`alphaMode` `BLEND`) is drawn
 last, and casts no shadow. How opaque it is comes from
 the color's alpha; with a JPEG, which has none, it is made 18 %.
 
-## A .owl3's bytes
+## A .owl3's bytes: a model
 
 Numbers are little-endian, and the parts follow each other with nothing between
 them.
@@ -63,15 +75,22 @@ them.
 | Distances | 16 bits each, in 32767ths of `reach`, by z, then y, then x |
 | Pictures | Three KTX2 files whole: color, normals, and occlusion with roughness and metalness |
 
+## A scene's
+
+The same `OWL3`, then version 2 and the scene's lists, field by field
+(`src/model/scene.cpp`): shapes, textures, materials, things, cameras and suns.
+A list is its count and its items; a text, its length and its letters.
+
 ## In C++
 
 | Header | What it has |
 |---|---|
 | `owl/math/vec.h` | `vec2`, `vec3`, `arr2` and `arr3` |
 | `owl/model/model.h`, `solid.h` | `Model`, the file (`read()`, `bytes()`), and `Solid`, the surface things land on: all an app needs |
+| `owl/model/scene.h`, `fromblend.h` | `Scene`, many things in one file, and `sceneOf()`, a `.blend` as one: an app can open a `.blend` with it |
 | `owl/bake/gltf.h` | `Gltf`, `Mesh`, `Material` |
 | `owl/bake/tree.h`, `bake.h` | `Tree`, which finds triangles fast; the ambient occlusion, of a mesh by rays and of a wall by its heights; the distances |
 | `owl/bake/pictures.h` | JPEG, PNG and EXR made KTX2, and back |
-| `owl/bake/maker.h` | `makeModel()` and `makeMaterial()`: all of it at once |
+| `owl/bake/maker.h` | `makeModel()`, `makeScene()` and `makeMaterial()`: all of it at once |
 
 The tests are the Owl 3D's (`tst_assets`, `tst_model`, `tst_exr`).

@@ -15,7 +15,12 @@ else()
         "(OWL_GL, or OWL_VK with OWL_VKC) first")
 endif()
 
-add_library(owl-model STATIC model.cpp solid.cpp)
+add_library(owl-model STATIC model.cpp solid.cpp scene.cpp)
+# A scene out of a .blend, where there is owl::blend.
+if(TARGET owl::blend)
+    target_sources(owl-model PRIVATE fromblend.cpp)
+    target_link_libraries(owl-model PUBLIC owl::blend)
+endif()
 add_library(owl::model ALIAS owl-model)
 set_target_properties(owl-model PROPERTIES EXPORT_NAME model)
 target_compile_features(owl-model PUBLIC cxx_std_23)
