@@ -100,7 +100,8 @@ In `main()`, before the engine:
 
 `GlassSurface` blurs its `backdrop`, an item it draws a second time, into a
 texture. Over something drawn anew each frame (a video, a `QSGRenderNode`), leave
-`TabWindow.backdrop` and `AppDialog.backdrop` null: the glass stays, without the
+`TabWindow.backdrop`, `AppDialog.backdrop`, `SmoothCombo.backdrop` and
+`SettingsCombo.backdrop` null: the glass stays, without the
 blur.
 
 ## What is in Owl.Controls
@@ -108,8 +109,8 @@ blur.
 | Folder | Types |
 |---|---|
 | `windows/` | `AppWindow`, `AppDialog`, `ConfirmDialog`, `InfoDialog`, `InfoSections`, `TabWindow`, `Toast`, `BackScope` |
-| `widgets/` | `CircleButton`, `HeaderButton`, `DialogButton`, `Icon`, `ShadowedIcon`, `DrawnText`, `TextTabs`, `IconTabs`, `CustomSlider`, `OutlinedField`, `SearchBox`, `SmoothMenu`, `SlidingPanel`, `EdgeDrag`, `ListScrollBar`, `ScrollEnds`, `ScrollTop`, `TopRest` |
-| `settings/` | `SettingsToggle`, `SettingsChoice`, `SettingsOption`, `SectionLabel`, `AppearanceSettings` |
+| `widgets/` | `CircleButton`, `HeaderButton`, `DialogButton`, `Icon`, `ShadowedIcon`, `DrawnText`, `TextTabs`, `IconTabs`, `CustomSlider`, `OutlinedField`, `SearchBox`, `SmoothMenu`, `SmoothCombo`, `SlidingPanel`, `EdgeDrag`, `ListScrollBar`, `ScrollEnds`, `ScrollTop`, `TopRest` |
+| `settings/` | `SettingsToggle`, `SettingsChoice`, `SettingsCombo`, `SettingsOption`, `SectionLabel`, `AppearanceSettings` |
 | `look/` | `GlassSurface`, `GroundLight`, `EdgeGlow`, `EasedShade`, `BarShadow`, `ShadowCast` |
 | C++ | `Tabs`, `Info`, `Clipboard`, `Haptics`, `Keyboard`, `HitTest`, `Cues` |
 
