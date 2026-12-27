@@ -30,7 +30,7 @@
 # apart and off by default too (OWL_TERM): owl::term-print, the colors and
 # lines of a terminal stream on vcpkg's termcolor (credited in NOTICE).
 cmake_minimum_required(VERSION 3.21)
-project(owl VERSION 0.42.0 LANGUAGES CXX)
+project(owl VERSION 0.43.0 LANGUAGES CXX)
 # For clangd (build/compile_commands.json).
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -91,6 +91,11 @@ endfunction()
 add_library(owl STATIC src/log/logger.cpp src/async/worker.cpp
     src/async/mutex.cpp src/async/registry.cpp src/async/watchdog.cpp)
 add_library(owl::owl ALIAS owl)
+# owl::async::process opens programs by posix_spawn, which only Linux and
+# Android have here (MinGW has none).
+if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|Android)$")
+    target_sources(owl PRIVATE src/async/process.cpp)
+endif()
 target_compile_features(owl PUBLIC cxx_std_23)
 target_include_directories(owl PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
