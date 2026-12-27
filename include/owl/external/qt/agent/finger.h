@@ -67,19 +67,23 @@ class Finger : public QObject {
   enum class Phase { kPress, kMove, kRelease };
 
   void send(Phase phase, QPointF point);
+  /** The next move, or the release once the moves are done. */
   void step();
+  /** Waits until the step's time, from the press. */
+  void scheduleStep();
   [[nodiscard]] QPointF onWindow(QPointF point) const;
 
   QPointer<QQuickWindow> window_;
   QPointingDevice* device_ = nullptr;
-  QElapsedTimer clock_;
-  int mouse_base_ = 0;
+  QElapsedTimer clock_; /**< Since the finger was made. */
+  int mouse_base_ = 0;  /**< QTest's mouse stamp when clock_ started. */
   bool busy_ = false;
   Path path_ = Path::kTouch;
   Stroke stroke_;
-  int steps_ = 0;
-  int step_ = 0;
-  QPointF last_;
+  qint64 pressed_at_ = 0; /**< clock_'s ms at the press. */
+  int steps_ = 0;         /**< Moves of the stroke; 0 for a tap or hold. */
+  int step_ = 0;          /**< Moves made. */
+  QPointF last_;          /**< Where the finger is. */
   QPointer<QQuickItem> pressed_;
   bool had_item_ = false;
   QJsonObject hit_;
