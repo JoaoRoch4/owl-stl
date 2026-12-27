@@ -105,6 +105,7 @@ if(TARGET owl::owl)
     if(OWL_QT_AGENT)
         find_package(Qt6 6.8 REQUIRED COMPONENTS Quick Network Test)
         add_library(owl-qt-agent STATIC
+            agent/agent.cpp
             agent/alarm.cpp
             agent/appside.cpp
             agent/film.cpp
@@ -112,6 +113,7 @@ if(TARGET owl::owl)
             agent/http.cpp
             agent/scene.cpp
             agent/settle.cpp
+            ${owl_qt_root}/include/owl/external/qt/agent/agent.h
             ${owl_qt_root}/include/owl/external/qt/agent/alarm.h
             ${owl_qt_root}/include/owl/external/qt/agent/film.h
             ${owl_qt_root}/include/owl/external/qt/agent/finger.h
