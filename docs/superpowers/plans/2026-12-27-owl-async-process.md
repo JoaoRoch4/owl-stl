@@ -26,7 +26,7 @@
 ## Review Focus
 
 1. **O yt-dlp escreve o progresso com `\r`, sem `\n`.** O callback recebe cada `\r` como uma linha. Teste: `splitsOnCarriageReturn` (Task 1).
-2. **Um cancelamento chega entre o `cancel()` e o pid existir**, ou depois do fim. O processo não abre, ou o `kill` não atinge um pid reciclado. Teste: `cancelBeforeStart` e `cancelAfterEndIsHarmless` (Task 2).
+2. **Um cancelamento chega entre o `cancel()` e o pid existir**, ou depois do fim. O processo não abre, ou o `kill` não atinge um pid reciclado. Teste: `cancelBeforeStart` e `cancelAfterEndIsHarmless` (Task 2). Quem chama cancela uma vez só por execução: um cancelamento a mais, guardado, mataria a próxima execução de mesmo id.
 3. **O neto (o QuickJS do yt-dlp) morre com o cancelamento** e não segura o pipe aberto, o que travaria o `run()` no `poll`. Teste: `cancelKillsGrandchild` (Task 2).
 4. **O nome do processo no `/proc/<pid>/stat` tem espaço ou parêntese.** O grupo é lido depois do último `)`. Teste: `statGroupWithParenthesisInName` (Task 1).
 5. **Um processo sai antes de alguém ler a memória dele:** o `/proc/<pid>` some no meio da leitura. O `processes()` não lança exceção, e a memória vem 0. Teste: `processesSurvivesVanishedPid` (Task 3).
@@ -105,11 +105,12 @@ Mensagem na owl-stl: `owl::async::process: as linhas, a memória e o grupo lidos
 - Consumes: `line_splitter` (Task 1).
 - Produces, no `namespace owl::async`:
   - `enum class stream { out, err };`
-  - `struct process_spec { std::string id; std::string name; std::string program; std::vector<std::string> args; std::vector<std::string> env; bool merge_err = false; };`
+  - `struct process_spec { std::string id; std::string name; std::string program; std::vector<std::string> args; std::vector<std::string> env; bool clear_env = false; bool merge_err = false; };`
     - `id`: o do `cancel()`; pode ser vazio, e aí não é cancelável;
     - `name`: o do registro (`"yt-dlp"`, `"gallery-dl"`);
     - `program`: com `/` vai para o `posix_spawn`, sem `/` vai para o `posix_spawnp`;
-    - `env`: entradas `"NOME=valor"`; vazio herda o `environ`;
+    - `env`: entradas `"NOME=valor"` aplicadas por cima do `environ` do processo, e cada uma substitui a variável de mesmo nome. É o que o `ProcessBuilder.environment()` do Java faz: o Python precisa do `ANDROID_ROOT`, do `ANDROID_DATA` e das raízes das APEX que o app já tem;
+    - `clear_env`: começa sem nenhuma variável, só com as `env`;
     - `merge_err`: o stderr vai para o pipe do stdout.
   - `struct process_result { int exit_code = -1; int signal = 0; bool cancelled = false; std::string out; std::string err; std::string spawn_error; };`
     - `exit_code` vale -1 quando o processo não abriu ou um sinal o encerrou;
@@ -131,6 +132,7 @@ Mensagem na owl-stl: `owl::async::process: as linhas, a memória e o grupo lidos
   - o laço chama `poll()` nos dois pipes com timeout de 1000 ms. A cada volta: `owl::async::heartbeat()`, e se `owl::async::asked_to_die()`, mata o grupo como no `cancel_process`;
   - quando os dois pipes chegam ao fim, o `run_process` chama `waitpid(pid, &status, 0)`, repetido em `EINTR`;
   - **ordem com a trava:** o pid entra no registro dos vivos sob a trava logo depois do `posix_spawn`. Sai dele sob a mesma trava, antes do `waitpid`, depois do fim dos pipes. Assim, um `cancel_process` atrasado nunca mata um pgid reciclado. O `kill` do cancelamento roda sob a trava.
+- **O ambiente:** monte o `envp` copiando o `environ` (sem as chaves que as `env` sobrescrevem) e acrescentando as `env`; com o `clear_env`, só as `env`. A cópia do `environ` é feita na hora do `run_process`.
 - **O resultado:** `out` e `err` guardam o texto inteiro, as linhas de cada um sem o terminador, unidas por `\n`. Com o `merge_err`, o `err` fica vazio.
 
 - [ ] **Step 1: Escrever os testes que falham** (no `tst_owlprocess.cpp`; `sh` e `sleep` do sistema)
@@ -153,11 +155,17 @@ void mergesErr() {
   QCOMPARE(r.out, std::string("a\nb"));
   QVERIFY(r.err.empty());
 }
-void passesEnv() {
+void inheritsAndOverrides() {
+  qputenv("OWL_KEPT", "kept");
+  qputenv("OWL_X", "old");
   const auto r = owl::async::run_process(
-      {.name = "sh", .program = "/bin/sh", .args = {"-c", "echo \"$OWL_X\""},
-       .env = {"OWL_X=42", "PATH=/usr/bin:/bin"}});
-  QCOMPARE(r.out, std::string("42"));
+      {.name = "sh", .program = "/bin/sh", .args = {"-c", "echo \"$OWL_KEPT $OWL_X\""},
+       .env = {"OWL_X=42"}});
+  QCOMPARE(r.out, std::string("kept 42"));
+  const auto clear = owl::async::run_process(
+      {.name = "sh", .program = "/bin/sh", .args = {"-c", "echo \"[$OWL_KEPT]\""},
+       .env = {"PATH=/usr/bin:/bin"}, .clear_env = true});
+  QCOMPARE(clear.out, std::string("[]"));
 }
 void spawnErrorIsReported() {
   const auto r = owl::async::run_process({.name = "x", .program = "/nonexistent/owl-x"});
@@ -199,6 +207,11 @@ void cancelAfterEndIsHarmless() {
 - [ ] **Step 3: Compilar** `native python3 build.py --only core`. Esperado: código 0.
 
 - [ ] **Step 4: Commit** (os dois repositórios). Na owl-stl: `owl::async::process: abrir num grupo, ler, esperar e cancelar`.
+- [ ] **Step 5: O primeiro teste na nuvem.** Pergunte antes ao usuário.
+  - Faça o push do `claude/owl-async-process`. No OwlView, aponte o `OWL_STL_COMMIT` para a ponta dele e o `OWL_STL_VERSION` para 0.43.0, e faça o push do `claude/priorizar-downloads`.
+  - Rode `gh workflow run tests.yml --ref claude/priorizar-downloads`.
+  - Esperado: o `tst_owlprocess` das Tasks 1 e 2 passa.
+  - A partir daqui, cada task repete o push dos dois e a execução, em vez de esperar a Task 4.
 
 ### Task 3: O registro e a memória do grupo
 
