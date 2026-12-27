@@ -105,6 +105,7 @@ if(TARGET owl::owl)
     if(OWL_QT_AGENT)
         find_package(Qt6 6.8 REQUIRED COMPONENTS Quick Network Test)
         add_library(owl-qt-agent STATIC
+            agent/appside.cpp
             agent/http.cpp)
         add_library(owl::qt-agent ALIAS owl-qt-agent)
         set_target_properties(owl-qt-agent PROPERTIES
