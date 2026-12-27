@@ -140,6 +140,8 @@ PARTS = (
           "owl-qt-async"), parts=("core",), qt=True),
     Part("ui", ("OWL_QT", "OWL_QT_UI"), ("owl-qt-style", "owl-qt-controls"),
          parts=("core", "qt"), qt=True),
+    Part("agent", ("OWL_QT", "OWL_QT_AGENT"), ("owl-qt-agent",),
+         parts=("core", "qt"), qt=True),
 )
 SWITCHES = tuple(dict.fromkeys(option for part in PARTS for option in part.options))
 

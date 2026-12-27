@@ -30,7 +30,7 @@
 # apart and off by default too (OWL_TERM): owl::term-print, the colors and
 # lines of a terminal stream on vcpkg's termcolor (credited in NOTICE).
 cmake_minimum_required(VERSION 3.21)
-project(owl VERSION 0.42.0 LANGUAGES CXX)
+project(owl VERSION 0.43.0 LANGUAGES CXX)
 # For clangd (build/compile_commands.json).
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -47,6 +47,8 @@ option(OWL_SERIAL
     "owl::serial: structs to MessagePack and files, on reflect-cpp" OFF)
 option(OWL_QT
     "owl::qt-core: the Qt part that compiles (src/external/qt), needs Qt 6" OFF)
+option(OWL_QT_AGENT
+    "owl::qt-agent: how an agent drives a Qt Quick app (src/external/qt), needs OWL_QT, Qt Quick, Network and Test" OFF)
 option(OWL_QT_UI
     "Owl.Style and Owl.Controls: the QML windows and controls (src/external/qt/ui), needs Qt Quick" OFF)
 option(OWL_VKL
