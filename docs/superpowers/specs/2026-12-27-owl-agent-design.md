@@ -191,6 +191,15 @@ Rules:
   (most likely the user's fingers). Then the touch path stays for fidelity
   (handlers that accept only touch screens), and the value lies in the
   selectors, the settling and the alarm. The design holds either way.
+- **Settled on 2026-12-27: the mouse scrolls too.** In the OwlView's `Tests`
+  run 52106914381, `tst_agentfinger` dragged a `ListView` 300 px up in 300 ms
+  through both paths; the touch path passed its `contentY > 100`, and the
+  mouse path logged "the mouse path's contentY is 585" (on Xvfb, xcb, in the
+  recorded X11 step; the drag plus its fling). The `QTest` mouse, stepped in
+  real time, scrolls a list on xcb; Android's platform plugin isn't in the
+  cloud, so the phone isn't proven, but the likeliest reason the strip didn't
+  scroll there is another one, the user's fingers on the screen during the
+  test (what the alarm now reports). The touch path stays, for fidelity.
 
 ### The real-finger alarm
 
