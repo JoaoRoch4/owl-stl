@@ -6,6 +6,10 @@
 #include "owl/async/errand.h"     // IWYU pragma: keep
 #include "owl/async/mutex.h"
 
+#if defined(__linux__)
+#include "owl/async/process.h"  // IWYU pragma: keep
+#endif
+
 namespace {
 
 // A global lock with a name is ready before any code runs and can't throw
