@@ -95,6 +95,45 @@ if(TARGET owl::owl)
         $<BUILD_INTERFACE:${owl_qt_root}/include>)
     target_link_libraries(owl-qt-async PUBLIC owl::owl Qt6::Core)
     list(APPEND owl_qt_targets owl-qt-async)
+
+    # owl::qt-agent: how an agent drives a Qt Quick app (the user,
+    # 2026-12-27: "vai ter que fazer uma api de interacao de agente na stl";
+    # "começa só pelo Qt"). Headers in include/owl/external/qt/agent/,
+    # namespace owl::external::qt::agent; docs/superpowers/specs/
+    # 2026-12-27-owl-agent-design.md. Off by default (OWL_QT_AGENT): it needs
+    # Qt Quick, Network and Test, which owl::qt-core doesn't.
+    if(OWL_QT_AGENT)
+        find_package(Qt6 6.8 REQUIRED COMPONENTS Quick Network Test)
+        add_library(owl-qt-agent STATIC
+            agent/agent.cpp
+            agent/alarm.cpp
+            agent/appside.cpp
+            agent/film.cpp
+            agent/finger.cpp
+            agent/http.cpp
+            agent/routes.cpp
+            agent/scene.cpp
+            agent/server.cpp
+            agent/settle.cpp
+            ${owl_qt_root}/include/owl/external/qt/agent/agent.h
+            ${owl_qt_root}/include/owl/external/qt/agent/alarm.h
+            ${owl_qt_root}/include/owl/external/qt/agent/film.h
+            ${owl_qt_root}/include/owl/external/qt/agent/finger.h
+            ${owl_qt_root}/include/owl/external/qt/agent/settle.h)
+        add_library(owl::qt-agent ALIAS owl-qt-agent)
+        set_target_properties(owl-qt-agent PROPERTIES
+            EXPORT_NAME qt-agent
+            AUTOMOC ON
+            OWL_VERSION "${owl_qt_version}")
+        target_compile_features(owl-qt-agent PUBLIC cxx_std_23)
+        target_include_directories(owl-qt-agent PUBLIC
+            $<BUILD_INTERFACE:${owl_qt_root}/include>)
+        target_link_libraries(owl-qt-agent
+            PUBLIC owl::owl owl::qt-log owl::qt-async Qt6::Core Qt6::Gui
+                Qt6::Quick Qt6::Network
+            PRIVATE Qt6::Test)
+        list(APPEND owl_qt_targets owl-qt-agent)
+    endif()
 endif()
 
 # Inside owl-stl's own build: -O3 like the rest of the library, and its
