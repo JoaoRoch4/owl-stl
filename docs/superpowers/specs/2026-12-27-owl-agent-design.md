@@ -95,9 +95,10 @@ the way the agent is meant to use.
 ### The target
 
 - **`owl::qt-agent`**: C++ namespace `owl::external::qt::agent`, headers in
-  `include/owl/external/qt/agent/`, sources in `src/external/qt/agent/`, and
-  the QML module `Owl.Agent` for the attached property below, linked the way
-  `Owl.Controls` is (`owl_link_ui`, its static plugin).
+  `include/owl/external/qt/agent/`, sources in `src/external/qt/agent/`. No
+  QML module: the key below is a plain property the app declares, so the
+  library is one `.a` like `owl::qt-image`, and the OwlView imports it through
+  its `cmake/ownlibs` as it does the others.
 - It is built from source like `owl::qt-core`, never through vcpkg, inside
   the `if(TARGET owl::owl)` block of `src/external/qt/CMakeLists.txt`, because
   it needs `owl::qt-async` (its threads) and `owl::qt-log` (the log's `Ring`).
@@ -129,8 +130,9 @@ log `Ring`, and switches it on and off. It also publishes the address (below).
 
 A target is a JSON selector, checked in this order:
 
-1. **`key`**: the attached property `Agent.key` (`import Owl.Agent`), set by
-   the app on what has no stable name, such as a list's delegates. The
+1. **`key`**: a string property named `agentKey`, declared by the app on
+   what has no stable name, such as a list's delegates
+   (`property string agentKey: model.source`). The
    OwlView's Home tiles and strip pages would carry their source URL. It is
    never display text, so it keeps working in privacy mode, where file names
    are shown as emoji.
@@ -296,7 +298,7 @@ cloud (the `Tests` workflow, never on the phone). So:
    library, and an `AppSide` of the OwlView's keeps its state, commands and
    reports. `tools/debug-bridge.sh` gains `shot` and `film` (written to a
    file, whose path it prints), `scroll`, `wait` and the lease around its
-   Android mouse. The Home tiles and the strip pages get `Agent.key`.
+   Android mouse. The Home tiles and the strip pages get an `agentKey`.
 3. **Merge the owl-stl PR first, with a merge commit, and keep its branch.**
    A squash would orphan the SHA the OwlView pins. Then the OwlView PR is
    moved to the merged commit.
@@ -336,14 +338,14 @@ The tests, in the OwlView (`QT_QPA_PLATFORM=offscreen`, its `UiHarness`):
 - That spec says the cards' accessible names now go through
   `FileNames.shown()`. The code and `src/CLAUDE.md` keep the real name, on
   purpose (it is off screen: TalkBack, without `--a11y`, and the agents'
-  tools). The spec's line is corrected in the same PR. `Agent.key` makes the
+  tools). The spec's line is corrected in the same PR. `agentKey` makes the
   agent independent of either.
 - `origin/main` is at 0.1.181-beta (#172), the same `VERSION` as that branch:
   expect the conflict again.
 
 ## Left to the builder
 
-- The C++ names beyond `Agent`, `AppSide` and `Agent.key`, and how the files
+- The C++ names beyond `Agent`, `AppSide` and `agentKey`, and how the files
   split.
 - Whether `scroll` is one long drag or several, as long as the content moves
   by what was asked and the reply measures it.
@@ -356,6 +358,9 @@ The tests, in the OwlView (`QT_QPA_PLATFORM=offscreen`, its `UiHarness`):
 
 - The selectors' order (key, objectName, then name and type) and 409 on
   ambiguity.
+- The key as a plain `agentKey` property instead of an attached property:
+  no QML module, so the OwlView imports the library like its other `.a`
+  files (the plan, 2026-12-27).
 - The reply waits until settled, with a 10 s cap; "settled" is 3 still frames
   by geometry, never by pixels.
 - In-process touch injection for agent gestures; a lease for the injection
