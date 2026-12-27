@@ -43,6 +43,8 @@ class Settle : public QObject {
    * nullptr: then only the Flickables count. Ends in settled().
    */
   void watch(QQuickItem* target, int timeoutMs);
+  /** Ends the watch without settled() (its client left). */
+  void cancel();
 
  signals:
   /**

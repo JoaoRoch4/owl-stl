@@ -51,6 +51,11 @@ void Settle::watch(QQuickItem* target, int timeoutMs) {
   recheck_.start();
 }
 
+void Settle::cancel() {
+  watching_ = false;
+  recheck_.stop();
+}
+
 Settle::Look Settle::look() const {
   Look now;
   if (target_ != nullptr) {

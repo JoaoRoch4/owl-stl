@@ -111,7 +111,9 @@ if(TARGET owl::owl)
             agent/film.cpp
             agent/finger.cpp
             agent/http.cpp
+            agent/routes.cpp
             agent/scene.cpp
+            agent/server.cpp
             agent/settle.cpp
             ${owl_qt_root}/include/owl/external/qt/agent/agent.h
             ${owl_qt_root}/include/owl/external/qt/agent/alarm.h
